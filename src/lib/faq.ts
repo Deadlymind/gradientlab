@@ -1,0 +1,62 @@
+export const faqs: { q: string; a: string }[] = [
+  {
+    q: "Is GradientLab really free?",
+    a: "Yes. Every tool is free with no account, no watermark, no export limit and no ads. There are no paid tiers.",
+  },
+  {
+    q: "Does anything I design get uploaded?",
+    a: "No. GradientLab is a static site with no backend. The CSS, the PNG and SVG exports and your saved favourites are all produced by code running in your own browser tab. Once the page has loaded you can go offline and keep working.",
+  },
+  {
+    q: "Which kinds of gradient can I make?",
+    a: "Linear, radial and conic gradients, plus their repeating versions. You can add, drag, recolour and remove colour stops, set an opacity for each stop, turn the angle dial, pick the radial shape, size and centre, and stack up to eight gradients on one element.",
+  },
+  {
+    q: "What does the colour space setting do?",
+    a: "It decides how the browser blends between two stops. sRGB is the classic behaviour and can pass through a dull grey between opposite colours such as blue and yellow. OKLCH and OKLAB are perceptual spaces that keep the blend vivid and even. In OKLCH you can also choose the hue direction: shorter, longer, increasing or decreasing. This uses the CSS “in oklch” syntax, which needs Chrome 111, Safari 16.2 or Firefox 127 and newer.",
+  },
+  {
+    q: "What is the Smooth option?",
+    a: "Smooth works out the OKLCH blend for you and writes it into the gradient as extra, eased colour stops in plain sRGB. You get the same clean result without the grey dead zone, and it works in every browser because no new syntax is involved. You choose how many stops are added and the easing curve.",
+  },
+  {
+    q: "How are mesh gradients built?",
+    a: "A mesh here is a background colour with several soft colour blobs on top. Each blob is a radial gradient that fades from its colour to transparent. You drag the blobs around the preview and set their colour, opacity and spread. Because it is ordinary CSS it needs no images, and you can also export it as a PNG or SVG at any size.",
+  },
+  {
+    q: "How does the smooth layered shadow work?",
+    a: "A single box-shadow looks flat. Real shadows are sharp and dark close to the object and wide and faint further away. Set one elevation value and GradientLab creates a stack of two to eight shadows whose offset and blur grow while their opacity falls. The light-direction dial decides which side the shadows fall on. Switch to manual layers to edit each layer, including spread and inset.",
+  },
+  {
+    q: "Can I edit CSS I already have?",
+    a: "Yes. Choose Paste CSS and paste a gradient, box-shadow or text-shadow value, with or without the property name. GradientLab reads hex, rgb(), hsl(), named and modern colours, angles and keywords such as “to right”, stop positions, repeating gradients and several comma-separated layers, then opens the result in the visual editor. Values it cannot represent, such as a radial gradient with an explicit pixel size, are reported with a warning.",
+  },
+  {
+    q: "Which output formats do I get?",
+    a: "Every tool gives you plain CSS, a version built on CSS custom properties, and Tailwind CSS v4 arbitrary-value classes. Gradients, mesh gradients and clip-path shapes also have an SVG version, and gradients and meshes can be downloaded as a PNG or SVG at any size up to 5120 pixels per side.",
+  },
+  {
+    q: "Why is there no SVG for conic gradients?",
+    a: "SVG has linear and radial gradients but no conic one, so a conic gradient cannot be written as SVG. Use the PNG export instead, which GradientLab draws pixel by pixel on your device.",
+  },
+  {
+    q: "What does the contrast hint tell me?",
+    a: "It samples your gradient and reports the WCAG contrast ratio of white text and black text at the worst spot. 4.5:1 passes level AA for body text and 3:1 passes for large text. If neither colour passes everywhere, keep text on the lighter or darker end, or put a semi-transparent layer behind it.",
+  },
+  {
+    q: "Does glassmorphism work in every browser?",
+    a: "The backdrop-filter property works in Chrome and Edge 76+, Firefox 103+ and Safari 9+. Safari before version 18 needs the -webkit- prefix, which the generated CSS includes. A browser without support shows only the tint colour, so pick a tint that keeps your text readable on its own.",
+  },
+  {
+    q: "What is the 8-value border radius?",
+    a: "border-radius accepts four horizontal radii, a slash, then four vertical radii. With percentages that add up to 100% along each edge you get organic blob shapes. Drag the four edge handles on the preview and GradientLab writes all eight values.",
+  },
+  {
+    q: "How do favourites and share links work?",
+    a: "Favourites are saved in your browser's local storage, so they stay on this device and disappear if you clear site data. A share link stores the design in the link itself, in the part after “?d=”. Nothing is stored on a server, and anyone who opens the link gets their own editable copy.",
+  },
+  {
+    q: "Is there undo?",
+    a: "Yes. Use the Undo and Redo buttons or press Ctrl+Z and Ctrl+Shift+Z (⌘ on a Mac). A whole drag counts as one step, and the last 100 steps are kept.",
+  },
+];
