@@ -87,7 +87,7 @@ export function PasteDialog({ open, onOpenChange, onApply }: { open: boolean; on
         ) : null}
         <div className="space-y-1.5">
           <span className={labelClass}>Read as</span>
-          <Segmented label="Read as" value={target} options={[{ value: "auto", label: "Auto" }, { value: "gradient", label: "Gradient" }, { value: "box", label: "Box shadow" }, { value: "text", label: "Text shadow" }]} onChange={setTarget} />
+          <Segmented label="Read as" className="max-[359px]:grid max-[359px]:grid-cols-2" value={target} options={[{ value: "auto", label: "Auto" }, { value: "gradient", label: "Gradient" }, { value: "box", label: "Box shadow" }, { value: "text", label: "Text shadow" }]} onChange={setTarget} />
         </div>
         <div className="space-y-1.5">
           <span className={labelClass}>Examples</span>
