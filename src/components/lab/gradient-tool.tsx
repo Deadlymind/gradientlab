@@ -177,7 +177,7 @@ export function LayerEditor({ value: layer, onChange, selectedStop, onSelectStop
         title="Colour stops"
         action={
           <div className="flex gap-1">
-            <Button type="button" variant="ghost" size="icon-sm" aria-label="Reverse stops" title="Reverse stops" onClick={() => onChange((l) => ({ ...l, stops: l.stops.map((s) => ({ ...s, pos: 100 - s.pos })) }))}>
+            <Button type="button" variant="ghost" size="icon-sm" aria-label="Reverse stops" title="Reverse stops" onClick={() => onChange((l) => ({ ...l, stops: sortedStops(l).reverse().map((s) => ({ ...s, pos: 100 - s.pos })) }))}>
               <FlipHorizontal2 />
             </Button>
             <Button

@@ -88,8 +88,8 @@ function parsePure(input: string): ColorValue | null {
   }
   let h = num(parts[0]);
   if (parts[0].endsWith("turn")) h *= 360;
-  else if (parts[0].endsWith("rad")) h = (h * 180) / Math.PI;
   else if (parts[0].endsWith("grad")) h *= 0.9;
+  else if (parts[0].endsWith("rad")) h = (h * 180) / Math.PI;
   const [r, g, b] = hslToRgb(h, clamp(num(parts[1]) / 100, 0, 1), clamp(num(parts[2]) / 100, 0, 1));
   return { hex: rgbToHex(r, g, b), alpha };
 }

@@ -69,13 +69,15 @@ function reducer(h: History, action: Action): History {
 }
 
 function initialHistory(params: URLSearchParams): History {
-  let present = loadState() ?? defaultState();
+  const loaded = loadState() ?? defaultState();
+  let present = loaded;
   const shared = params.get("d");
   const decoded = shared ? decodeShare(shared) : null;
   if (decoded) present = applyToolData(present, decoded);
   const tool = params.get("tool");
   if (!decoded && tool && (TOOLS as readonly string[]).includes(tool)) present = { ...present, tool: tool as ToolId };
-  return { past: [], present, future: [] };
+  // A shared or preset link replaces the saved design of that tool; keep the old one as an undo step.
+  return { past: decoded ? [loaded] : [], present, future: [] };
 }
 
 function currentToolData(state: LabState): ToolData {

@@ -1,6 +1,6 @@
 "use client";
 
-import { useId, useState } from "react";
+import { useId, useRef, useState } from "react";
 import { Check, Copy } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -93,6 +93,9 @@ export function Segmented<T extends string>({ value, options, onChange, label, c
 /** A swatch that opens the system colour picker, plus a text field that accepts any CSS colour. */
 export function ColorField({ color, alpha, onChange, label, showAlpha = true }: { color: string; alpha?: number; onChange: (patch: { color?: string; alpha?: number }) => void; label: string; showAlpha?: boolean }) {
   const [draft, setDraft] = useState<string | null>(null);
+  // The opacity when typing began. A half-typed hex such as #3b82 reads as a 4-digit colour with its own
+  // alpha; once the value is an opaque colour again, the opacity goes back to what it was.
+  const alphaAtFocus = useRef(alpha);
   return (
     <div className="flex min-w-0 items-center gap-2">
       <label className="bg-checker relative size-7 shrink-0 cursor-pointer overflow-hidden rounded-md border border-border focus-within:ring-2 focus-within:ring-ring">
@@ -104,10 +107,13 @@ export function ColorField({ color, alpha, onChange, label, showAlpha = true }: 
         spellCheck={false}
         className="h-7 w-[5.2rem] min-w-0 rounded-md border border-input bg-transparent px-1.5 font-mono text-xs uppercase outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/40"
         value={draft ?? color}
+        onFocus={() => {
+          alphaAtFocus.current = alpha;
+        }}
         onChange={(e) => {
           setDraft(e.target.value);
           const parsed = parseColor(e.target.value);
-          if (parsed) onChange(parsed.alpha < 1 && showAlpha && alpha !== undefined ? { color: parsed.hex, alpha: parsed.alpha } : { color: parsed.hex });
+          if (parsed) onChange(showAlpha && alpha !== undefined ? { color: parsed.hex, alpha: parsed.alpha < 1 ? parsed.alpha : (alphaAtFocus.current ?? 1) } : { color: parsed.hex });
         }}
         onBlur={() => setDraft(null)}
       />

@@ -24,7 +24,10 @@ export function splitTopLevel(input: string, separator: "," | " "): string[] {
 function unwrap(input: string, pick: RegExp): { property: string; value: string } {
   const clean = input.replace(/\/\*[\s\S]*?\*\//g, " ").trim();
   const declarations = clean.split(/;(?![^()]*\))/).map((d) => d.trim()).filter(Boolean);
-  const chosen = declarations.find((d) => pick.test(d)) ?? declarations[0] ?? "";
+  // In a block of prefixed fallbacks the standard declaration wins, and the last one as in CSS.
+  const hits = declarations.filter((d) => pick.test(d));
+  const standard = hits.filter((d) => !/(^|[\s:,(])-(webkit|moz|o|ms)-|progid:/i.test(d));
+  const chosen = standard[standard.length - 1] ?? hits[hits.length - 1] ?? declarations[0] ?? "";
   const body = chosen.replace(/^[^{]*\{/, "").replace(/\}\s*$/, "").trim();
   const match = /^(-{0,2}[a-z][a-z0-9-]*)\s*:\s*([\s\S]+)$/i.exec(body);
   const value = (match ? match[2] : body).replace(/!important\s*$/i, "").trim();
@@ -82,7 +85,7 @@ function parseLayer(type: GradientType, repeating: boolean, body: string, warnin
   const isConfig =
     /^(to|in|from|at|circle|ellipse|closest-side|closest-corner|farthest-side|farthest-corner)\b/.test(first) ||
     ANGLE.test(first.split(/\s+/)[0]) ||
-    (type !== "linear" && /^-?[\d.]+(px|%|em|rem)\b/.test(first));
+    (type !== "linear" && /^-?[\d.]+(px|%|em|rem)(?=\s|$)/.test(first));
   if (isConfig) {
     args.shift();
     let config = first;
@@ -198,12 +201,22 @@ export function parseGradient(input: string): ParsedGradient | null {
   const warnings: string[] = [];
   const layers: GradientLayer[] = [];
   for (const part of splitTopLevel(value, ",")) {
-    const match = /^(repeating-)?(linear|radial|conic)-gradient\(([\s\S]*)\)$/i.exec(part.replace(/^-webkit-/i, ""));
-    if (!match) {
+    // Find the gradient function and its matching bracket, so the rest of a `background` shorthand
+    // (no-repeat, fixed, center / cover, a colour) does not hide it.
+    const open = /(repeating-)?(linear|radial|conic)-gradient\(/i.exec(part);
+    if (!open) {
       if (part) warnings.push(`"${part.length > 40 ? `${part.slice(0, 40)}…` : part}" is not a gradient and was skipped.`);
       continue;
     }
-    const layer = parseLayer(match[2].toLowerCase() as GradientType, Boolean(match[1]), match[3], warnings);
+    const start = open.index + open[0].length;
+    let end = start;
+    let depth = 1;
+    while (end < part.length && depth > 0) {
+      const ch = part[end++];
+      if (ch === "(") depth++;
+      else if (ch === ")") depth--;
+    }
+    const layer = parseLayer(open[2].toLowerCase() as GradientType, Boolean(open[1]), part.slice(start, depth === 0 ? end - 1 : end), warnings);
     if (layer) layers.push(layer);
   }
   return layers.length ? { layers, warnings } : null;

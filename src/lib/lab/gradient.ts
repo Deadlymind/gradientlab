@@ -103,7 +103,8 @@ function subdivide(stops: FlatStop[], perSegment: number, space: Space, hue: Hue
     out.push(stop);
     const next = stops[i + 1];
     if (!next || next.pos - stop.pos < minSpan) return;
-    if (next.color.toLowerCase() === stop.color.toLowerCase() && next.alpha === stop.alpha) return;
+    // Two equal colours are flat, except in OKLCH with the longer hue arc, which runs a full colour circle between them.
+    if (next.color.toLowerCase() === stop.color.toLowerCase() && next.alpha === stop.alpha && !(space === "oklch" && hue === "longer")) return;
     const a = toSpace(stop.color, stop.alpha, space);
     const b = toSpace(next.color, next.alpha, space);
     for (let k = 1; k <= perSegment; k++) {
