@@ -168,7 +168,14 @@ function shapeOutput(state: LabState): Output {
     vars: `${block(":root", [`--clip: ${value};`])}\n\n${block(".shape", ["clip-path: var(--clip);"])}`,
     tailwind: `[clip-path:${tw(value)}]`,
     svg: clipSvg(state.shape.clip),
-    notes: { svg: state.shape.clip.type === "inset" && state.shape.clip.round > 0 ? "The rounded corners of inset() are not part of the SVG version." : undefined },
+    notes: {
+      svg:
+        state.shape.clip.type === "inset" && state.shape.clip.round > 0
+          ? "The rounded corners of inset() are not part of the SVG version."
+          : state.shape.clip.type === "circle"
+            ? "On an element that is not square the SVG version becomes an ellipse. clip-path: circle() stays round."
+            : undefined,
+    },
   };
 }
 

@@ -40,7 +40,10 @@ export function StopBar({ layer, selectedId, onSelect, onChange }: { layer: Grad
     return Math.round(clamp(((clientX - rect.left) / rect.width) * 100, 0, 100));
   };
   const setPos = (id: string, pos: number) => onChange((l) => ({ ...l, stops: l.stops.map((s) => (s.id === id ? { ...s, pos } : s)) }), `stop-pos-${id}`);
-  const remove = (id: string) => onChange((l) => (l.stops.length > 2 ? { ...l, stops: l.stops.filter((s) => s.id !== id) } : l));
+  // Nothing to remove with two stops: no change, so no empty undo step that would also wipe redo.
+  const remove = (id: string) => {
+    if (layer.stops.length > 2) onChange((l) => ({ ...l, stops: l.stops.filter((s) => s.id !== id) }));
+  };
   return (
     <div className="px-2.5 pt-1 pb-5">
       <div
@@ -348,7 +351,7 @@ export function GradientControls({ value: design, onChange, selectedStop, onSele
         <ul className="space-y-1">
           {design.layers.map((layer, i) => (
             <li key={layer.id} className={cn("flex items-center gap-1 rounded-lg border border-transparent p-1", layer.id === active.id && "border-border bg-muted/50")}>
-              <button type="button" className="flex min-w-0 flex-1 items-center gap-2 rounded-md text-left outline-none focus-visible:ring-2 focus-visible:ring-ring" aria-pressed={layer.id === active.id} onClick={() => onChange((d) => ({ ...d, activeId: layer.id }))}>
+              <button type="button" className="flex min-w-0 flex-1 items-center gap-2 rounded-md text-left outline-none focus-visible:ring-2 focus-visible:ring-ring" aria-pressed={layer.id === active.id} onClick={() => layer.id !== active.id && onChange((d) => ({ ...d, activeId: layer.id }))}>
                 <span className="bg-checker relative size-7 shrink-0 overflow-hidden rounded-md border border-border">
                   <span className="absolute inset-0" style={{ backgroundImage: layerCss(layer) }} />
                 </span>

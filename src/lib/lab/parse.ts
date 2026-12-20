@@ -61,7 +61,7 @@ function parsePosition(text: string): { x: number; y: number } | null {
     else if (t === "top") y = 0;
     else if (t === "bottom") y = 100;
     else if (t === "center") rest.push(50);
-    else if (/^-?[\d.]+%$/.test(t)) rest.push(parseFloat(t));
+    else if (/^-?[\d.]+%$/.test(t) || (/^-?[\d.]+(px|em|rem)?$/.test(t) && parseFloat(t) === 0)) rest.push(parseFloat(t));
     else return null;
   }
   for (const v of rest) {
@@ -85,6 +85,7 @@ function parseLayer(type: GradientType, repeating: boolean, body: string, warnin
   const isConfig =
     /^(to|in|from|at|circle|ellipse|closest-side|closest-corner|farthest-side|farthest-corner)\b/.test(first) ||
     ANGLE.test(first.split(/\s+/)[0]) ||
+    (type === "linear" && first.split(/\s+/)[0] === "0") ||
     (type !== "linear" && /^-?[\d.]+(px|%|em|rem)(?=\s|$)/.test(first));
   if (isConfig) {
     args.shift();
@@ -172,7 +173,10 @@ function parseLayer(type: GradientType, repeating: boolean, body: string, warnin
   // CSS fix-up: missing first and last positions, positions that go backwards, then even spacing.
   const definedMax = Math.max(0, ...raw.map((s) => s.pos ?? 0));
   if (raw[0].pos === null) raw[0].pos = 0;
-  if (raw[raw.length - 1].pos === null) raw[raw.length - 1].pos = usesPx ? Math.max(definedMax, 100) : 100;
+  if (raw[raw.length - 1].pos === null) {
+    if (usesPx) warnings.push(`The last stop has no position. It was placed at ${Math.max(definedMax, 100)}px, not at 100%.`);
+    raw[raw.length - 1].pos = usesPx ? Math.max(definedMax, 100) : 100;
+  }
   let floor = raw[0].pos;
   for (const s of raw) {
     if (s.pos === null) continue;
@@ -188,10 +192,11 @@ function parseLayer(type: GradientType, repeating: boolean, body: string, warnin
     for (let k = i; k < j; k++) raw[k].pos = from + ((to - from) * (k - i + 1)) / (j - i + 1);
   }
 
+  if (raw.some((s) => (s.pos as number) < 0)) warnings.push("Stop positions below 0 are not supported and were moved to 0.");
   const max = Math.max(...raw.map((s) => s.pos as number));
   layer.unit = usesPx ? "px" : "%";
   layer.scale = (usesPx || repeating || max > 100) && max > 0 ? round(max) : 100;
-  layer.stops = raw.map((s) => makeStop(s.color, round(Math.min(100, Math.max(0, ((s.pos as number) / layer.scale) * 100))), s.alpha));
+  layer.stops = raw.map((s) => makeStop(s.color, round(Math.min(100, Math.max(0, ((s.pos as number) / layer.scale) * 100)), 4), s.alpha));
   return layer;
 }
 

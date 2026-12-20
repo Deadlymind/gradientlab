@@ -224,6 +224,8 @@ function buildLut(layer: GradientLayer, w: number, h: number, size = 1024): Lut 
     const [r, g, bl, al] = fromSpace(mixSpace(a, b, local, space, layer.hue), space);
     data.set([r, g, bl, al], i * 4);
   }
+  // Before the first stop the first stop's colour shows, also when the second stop shares its position.
+  if (vecs.length && !(layer.repeating && end - start > 1e-9)) data.set(fromSpace(vecs[0], space), 0);
   return { data, start, end, size };
 }
 
@@ -299,8 +301,10 @@ export function layersToSvg(layers: GradientLayer[], w: number, h: number, base?
     const needsBake = space !== "srgb" || stops.some((s) => s.alpha !== stops[0].alpha);
     const withFractions = stops.map((s, i) => ({ ...s, pos: fractions[i] }));
     const baked = needsBake ? subdivide(withFractions, 20, space, layer.hue, (t) => t, 1e-6) : withFractions;
-    const start = baked[0].pos;
-    const end = baked[baked.length - 1].pos;
+    // Only a repeating gradient is cut to its first and last stop. Otherwise the vector is the whole
+    // gradient line, so the first colour still fills the part before a hard edge.
+    const start = layer.repeating ? baked[0].pos : 0;
+    const end = layer.repeating ? baked[baked.length - 1].pos : Math.max(1, baked[baked.length - 1].pos);
     const range = end - start || 1;
     const stopXml = baked
       .map((s) => `      <stop offset="${round((s.pos - start) / range, 4)}" stop-color="${s.color}"${s.alpha < 0.999 ? ` stop-opacity="${n(s.alpha)}"` : ""}/>`)

@@ -77,7 +77,7 @@ export function Segmented<T extends string>({ value, options, onChange, label, c
           type="button"
           role="radio"
           aria-checked={o.value === value}
-          onClick={() => onChange(o.value)}
+          onClick={() => o.value !== value && onChange(o.value)}
           className={cn(
             "h-7 flex-1 rounded-md px-2 text-xs font-medium whitespace-nowrap text-muted-foreground outline-none transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring",
             o.value === value && "bg-background text-foreground shadow-sm",
@@ -226,12 +226,14 @@ export function DragPoint({ x, y, onMove, onSelect, onDelete, label, active, col
   );
 }
 
-export async function copyText(text: string, what = "Code"): Promise<void> {
+export async function copyText(text: string, what = "Code"): Promise<boolean> {
   try {
     await navigator.clipboard.writeText(text);
     toast.success(`${what} copied`);
+    return true;
   } catch {
     toast.error("Your browser blocked clipboard access. Select the text and copy it by hand.");
+    return false;
   }
 }
 
@@ -243,7 +245,7 @@ export function CopyButton({ text, what, label = "Copy", variant = "outline", si
       variant={variant}
       size={size}
       onClick={async () => {
-        await copyText(text, what);
+        if (!(await copyText(text, what))) return;
         setDone(true);
         window.setTimeout(() => setDone(false), 1400);
       }}
