@@ -4,7 +4,9 @@ import { Plus, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
-import { FONT_STACKS, type TextDesign, makeTextShadow } from "@/lib/lab/designs";
+import { t as translate } from "@/i18n";
+import { useLocale } from "@/use-locale";
+import { FONT_STACKS, SAMPLE_LABEL, SAMPLE_TEXT, type TextDesign, makeTextShadow } from "@/lib/lab/designs";
 import { type GradientLayer, layerCss } from "@/lib/lab/gradient";
 import { TEXT_SHADOW_PRESETS, textPresetShadows } from "@/lib/lab/presets";
 import { type TextShadowLayer, dropShadowCss, textShadowCss } from "@/lib/lab/shadow";
@@ -19,13 +21,23 @@ export function textStyle(t: TextDesign): React.CSSProperties {
 }
 
 export function TextControls({ value: t, onChange, selectedStop, onSelectStop }: ToolProps<TextDesign> & { selectedStop: string | null; onSelectStop: (id: string) => void }) {
-  const set = <K extends keyof TextDesign>(key: K, v: TextDesign[K]) => onChange((s) => ({ ...s, [key]: v }), `text-${key}`);
+  useLocale();
+  const set = <K extends Extract<keyof TextDesign, string>>(key: K, v: TextDesign[K]) => onChange((s) => ({ ...s, [key]: v }), `text-${key}`);
   const patch = (id: string, p: Partial<TextShadowLayer>, tag: string) => onChange((s) => ({ ...s, shadows: s.shadows.map((l) => (l.id === id ? { ...l, ...p } : l)) }), `${tag}-${id}`);
   const setGradient: ToolProps<GradientLayer>["onChange"] = (recipe, tag) => onChange((s) => ({ ...s, gradient: recipe(s.gradient) }), tag ? `text-${tag}` : undefined);
   return (
     <>
       <Section title="Text">
-        <Input aria-label="Sample text" value={t.text} maxLength={80} onChange={(e) => set("text", e.target.value)} />
+        <Input
+          aria-label="Sample text"
+          dir="auto"
+          value={sampleText(t)}
+          maxLength={80}
+          onChange={(e) => {
+            const text = e.target.value;
+            onChange((s) => ({ ...s, text, [SAMPLE_TEXT]: false }), "text-text");
+          }}
+        />
         <Segmented label="Font" value={t.font} options={[{ value: "sans", label: "Sans" }, { value: "serif", label: "Serif" }, { value: "mono", label: "Mono" }]} onChange={(v) => set("font", v)} />
         <div className="grid grid-cols-2 gap-3">
           <SliderField label="Size" value={t.fontSize} min={16} max={160} unit="px" onChange={(v) => set("fontSize", v)} />
@@ -59,9 +71,9 @@ export function TextControls({ value: t, onChange, selectedStop, onSelectStop }:
             <li key={shadow.id} className="space-y-2 rounded-lg border border-border p-2">
               <div className="flex items-center gap-1.5">
                 <div className="min-w-0 flex-1">
-                  <ColorField label={`Shadow ${i + 1}`} color={shadow.color} alpha={shadow.alpha} onChange={(p) => patch(shadow.id, p, "ts-color")} />
+                  <ColorField label="Shadow {index}" vars={{ index: i + 1 }} color={shadow.color} alpha={shadow.alpha} onChange={(p) => patch(shadow.id, p, "ts-color")} />
                 </div>
-                <Button type="button" variant="ghost" size="icon-sm" aria-label={`Remove shadow ${i + 1}`} onClick={() => onChange((s) => ({ ...s, shadows: s.shadows.filter((l) => l.id !== shadow.id) }))}>
+                <Button type="button" variant="ghost" size="icon-sm" translate="no" aria-label={translate("Remove shadow {index}", { index: i + 1 })} onClick={() => onChange((s) => ({ ...s, shadows: s.shadows.filter((l) => l.id !== shadow.id) }))}>
                   <Trash2 />
                 </Button>
               </div>
@@ -92,11 +104,16 @@ export function TextControls({ value: t, onChange, selectedStop, onSelectStop }:
   );
 }
 
+export function sampleText(design: TextDesign) {
+  return design[SAMPLE_TEXT] ? translate(SAMPLE_LABEL) : design.text;
+}
+
 export function TextPreview({ value: t }: ToolProps<TextDesign>) {
+  useLocale();
   return (
-    <div className="@container grid aspect-[16/10] w-full place-items-center overflow-hidden rounded-2xl border border-border p-6" style={{ background: t.bg }}>
-      <span data-preview="text" className="max-w-full text-center break-words" style={{ ...textStyle(t), fontSize: `clamp(20px, ${t.fontSize}px, 14cqw)` }}>
-        {t.text || "Text"}
+    <div className="@container grid aspect-[16/10] min-h-fit w-full place-items-center overflow-hidden rounded-2xl border border-border p-6" style={{ background: t.bg }}>
+      <span data-preview="text" dir="auto" translate="no" className="min-w-0 max-w-full text-center [overflow-wrap:anywhere]" style={{ ...textStyle(t), fontSize: `clamp(20px, ${t.fontSize}px, 14cqw)` }}>
+        {sampleText(t) || translate("Text")}
       </span>
     </div>
   );

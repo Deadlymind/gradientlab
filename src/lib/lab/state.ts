@@ -1,5 +1,5 @@
 import { type Hue, type Space, isHex } from "./color";
-import { BACKDROPS, CLIP_PRESETS, type ClipDesign, type GlassDesign, type MeshDesign, type RadiusDesign, type ShapeDesign, type TextDesign, makeBlob, makeTextShadow } from "./designs";
+import { BACKDROPS, CLIP_PRESETS, SAMPLE_LABEL, SAMPLE_TEXT, type ClipDesign, type GlassDesign, type MeshDesign, type RadiusDesign, type ShapeDesign, type TextDesign, makeBlob, makeTextShadow } from "./designs";
 import { EASES, GRADIENT_TYPES, type GradientDesign, type GradientLayer, HUES, RADIAL_SIZES, SPACES, makeLayer, makeStop, uid } from "./gradient";
 import { GRADIENT_PRESETS, MESH_PRESETS, meshPresetDesign, presetDesign } from "./presets";
 import { type ShadowDesign, type ShadowLayer, type TextShadowLayer, makeShadow } from "./shadow";
@@ -47,7 +47,8 @@ export function defaultState(): LabState {
       radius: 20,
     },
     text: {
-      text: "Gradient Lab",
+      [SAMPLE_TEXT]: true,
+      text: SAMPLE_LABEL,
       fontSize: 72,
       weight: 800,
       font: "sans",
@@ -283,6 +284,7 @@ export function decodeShare(param: string): ToolData | null {
 // --- localStorage ---------------------------------------------------------------------------
 
 const STATE_KEY = "gradientlab:state:v1";
+const SAMPLE_KEY = "gradientlab:sampleText:v1";
 const FAVOURITES_KEY = "gradientlab:favourites:v1";
 
 export type Favourite = ToolData & { id: string; name: string; at: number };
@@ -290,7 +292,11 @@ export type Favourite = ToolData & { id: string; name: string; at: number };
 export function loadState(): LabState | null {
   try {
     const raw = window.localStorage.getItem(STATE_KEY);
-    return raw ? cleanState(JSON.parse(raw)) : null;
+    if (!raw) return null;
+    const state = cleanState(JSON.parse(raw));
+    // Legacy designs, including ones named exactly like the example, are user content.
+    if (state.text.text === SAMPLE_LABEL && window.localStorage.getItem(SAMPLE_KEY) === "1") state.text[SAMPLE_TEXT] = true;
+    return state;
   } catch {
     return null;
   }
@@ -298,7 +304,9 @@ export function loadState(): LabState | null {
 
 export function saveState(state: LabState): void {
   try {
+    if (!state.text[SAMPLE_TEXT]) window.localStorage.removeItem(SAMPLE_KEY);
     window.localStorage.setItem(STATE_KEY, JSON.stringify(state));
+    if (state.text[SAMPLE_TEXT]) window.localStorage.setItem(SAMPLE_KEY, "1");
   } catch {
     // Storage can be full or blocked. The app works without it.
   }
@@ -310,7 +318,7 @@ export function loadFavourites(): Favourite[] {
     return arr(raw, 200).flatMap((entry) => {
       const o = obj(entry);
       const item = cleanToolData(o.tool, o.data);
-      return item ? [{ ...item, id: id(o.id), name: typeof o.name === "string" ? o.name.slice(0, 60) : "Untitled", at: num(o.at, 0, 0, Number.MAX_SAFE_INTEGER) }] : [];
+      return item ? [{ ...item, id: id(o.id), name: typeof o.name === "string" ? o.name.slice(0, 60) : "", at: num(o.at, 0, 0, Number.MAX_SAFE_INTEGER) }] : [];
     });
   } catch {
     return [];

@@ -1,5 +1,7 @@
 "use client";
 
+import { t } from "@/i18n";
+import { useLocale } from "@/use-locale";
 import { Info } from "lucide-react";
 import { Switch } from "@/components/ui/switch";
 import { hexToRgb, luminance } from "@/lib/lab/color";
@@ -51,6 +53,7 @@ export function glassStyle(g: GlassDesign): React.CSSProperties {
 }
 
 export function GlassControls({ value: g, onChange, userGradient }: ToolProps<GlassDesign> & { userGradient: string }) {
+  useLocale();
   const set = <K extends keyof GlassDesign>(key: K, v: GlassDesign[K]) => onChange((s) => ({ ...s, [key]: v }), `glass-${key}`);
   return (
     <>
@@ -88,7 +91,9 @@ export function GlassControls({ value: g, onChange, userGradient }: ToolProps<Gl
             />
           ))}
         </div>
-        <p className="text-xs text-muted-foreground">Backdrop: {BACKDROP_LABELS[g.backdrop]}. The backdrop is only for the preview and is not part of the generated code.</p>
+        <p translate="no" className="text-xs text-muted-foreground">
+          {t("Backdrop: {name}. The backdrop is only for the preview and is not part of the generated code.", { name: t(BACKDROP_LABELS[g.backdrop]) })}
+        </p>
       </Section>
       <Section title="Browser support">
         <p className="flex gap-2 text-xs leading-relaxed text-muted-foreground">
@@ -103,12 +108,13 @@ export function GlassControls({ value: g, onChange, userGradient }: ToolProps<Gl
 }
 
 export function GlassPreview({ value: g, userGradient }: ToolProps<GlassDesign> & { userGradient: string }) {
+  useLocale();
   return (
-    <div className="relative grid aspect-[16/10] w-full place-items-center overflow-hidden rounded-2xl border border-border" style={backdropStyle(g.backdrop, userGradient)}>
-      <div data-preview="glass" className="w-[62%] max-w-sm p-5 sm:p-6" style={{ ...glassStyle(g), color: g.tintAlpha > 0.5 && luminance(...hexToRgb(g.tint)) > 0.45 ? "#0f172a" : "#ffffff", textShadow: "0 1px 2px rgba(0,0,0,0.15)" }}>
-        <p className="font-mono text-[10px] tracking-[0.14em] uppercase opacity-80">Glass panel</p>
-        <p className="mt-2 font-heading text-xl leading-tight font-bold sm:text-2xl">Frosted, not foggy</p>
-        <p className="mt-2 text-xs leading-relaxed opacity-85 sm:text-sm">Blur and saturation act on whatever sits behind this card.</p>
+    <div className="relative grid aspect-[16/10] min-h-fit w-full place-items-center py-5 overflow-hidden rounded-2xl border border-border" style={backdropStyle(g.backdrop, userGradient)}>
+      <div data-preview="glass" translate="no" className="w-[84%] max-w-sm p-4 [overflow-wrap:anywhere] sm:w-[62%] sm:p-6" style={{ ...glassStyle(g), color: g.tintAlpha > 0.5 && luminance(...hexToRgb(g.tint)) > 0.45 ? "#0f172a" : "#ffffff", textShadow: "0 1px 2px rgba(0,0,0,0.15)" }}>
+        <p className="font-mono text-[10px] tracking-[0.14em] uppercase opacity-80">{t("Glass panel")}</p>
+        <p className="mt-2 font-heading text-xl leading-tight font-bold sm:text-2xl">{t("Frosted, not foggy")}</p>
+        <p className="mt-2 text-xs leading-relaxed opacity-85 sm:text-sm">{t("Blur and saturation act on whatever sits behind this card.")}</p>
       </div>
     </div>
   );

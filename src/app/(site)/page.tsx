@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { ArrowRight, Blend, ClipboardPaste, Code2, Contrast, Heart, ImageDown, Keyboard, Layers, Link2, Lock, Rainbow, ShieldCheck, Undo2, WifiOff } from "lucide-react";
+import { HomeHeadline } from "@/components/site/home-headline";
 import { Button } from "@/components/ui/button";
 import { faqs } from "@/lib/faq";
 import { GRADIENT_PRESETS, presetDesign } from "@/lib/lab/presets";
@@ -106,9 +107,7 @@ export default function HomePage() {
         <div className="relative mx-auto grid max-w-6xl grid-cols-1 gap-12 px-4 py-16 sm:px-6 sm:py-24 lg:grid-cols-[1.05fr_0.95fr] lg:items-center">
           <div>
             <p className="font-mono text-xs tracking-[0.14em] text-brand uppercase">Gradients · Shadows · Glass · Shapes</p>
-            <h1 className="mt-4 text-4xl leading-[1.05] font-extrabold tracking-tight sm:text-5xl lg:text-[3.4rem]">
-              Mix your CSS <span className="text-spectrum">by eye</span>, copy it by the line.
-            </h1>
+            <HomeHeadline />
             <p className="mt-6 max-w-xl text-lg leading-relaxed text-muted-foreground">
               GradientLab is a free visual generator for CSS gradients, mesh gradients, layered shadows, glass panels and shapes. Drag, tweak, then copy clean CSS, custom properties or Tailwind classes.
             </p>
@@ -147,7 +146,7 @@ export default function HomePage() {
                   <span key={left} className="absolute top-full -mt-1.5 h-5 w-3.5 -translate-x-1/2 rounded-[4px] border-2 border-white shadow-[0_0_0_1px_rgba(0,0,0,.45)]" style={{ left, background: color }} />
                 ))}
               </div>
-              <pre className="mt-7 overflow-hidden rounded-xl bg-muted/70 p-4 font-mono text-[12px] leading-relaxed break-words whitespace-pre-wrap">
+              <pre dir="ltr" className="mt-7 overflow-hidden rounded-xl bg-muted/70 p-4 font-mono text-[12px] leading-relaxed break-words whitespace-pre-wrap">
                 <code>
                   <span className="text-muted-foreground">.hero {"{"}</span>
                   {"\n  "}background: <span className="text-brand">linear-gradient</span>({"\n    "}135deg in oklch,{"\n    "}#5b2bff 0%, #00c2ff 55%, #b6ff3c 100%{"\n  "});{"\n"}

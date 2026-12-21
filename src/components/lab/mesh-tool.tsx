@@ -1,5 +1,7 @@
 "use client";
 
+import { t } from "@/i18n";
+import { useLocale } from "@/use-locale";
 import { useMemo } from "react";
 import { Plus, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -16,6 +18,7 @@ export function meshBackground(mesh: MeshDesign): React.CSSProperties {
 }
 
 export function MeshControls({ value: mesh, onChange }: ToolProps<MeshDesign>) {
+  useLocale();
   const patch = (id: string, p: Partial<MeshBlob>, tag: string) => onChange((m) => ({ ...m, blobs: m.blobs.map((b) => (b.id === id ? { ...b, ...p } : b)) }), `${tag}-${id}`);
   return (
     <>
@@ -48,13 +51,14 @@ export function MeshControls({ value: mesh, onChange }: ToolProps<MeshDesign>) {
             >
               <div className="flex items-center gap-1.5">
                 <div className="min-w-0 flex-1">
-                  <ColorField label={`Blob ${i + 1}`} color={blob.color} alpha={blob.alpha} onChange={(p) => patch(blob.id, p, "blob-color")} />
+                  <ColorField label="Blob {index}" vars={{ index: i + 1 }} color={blob.color} alpha={blob.alpha} onChange={(p) => patch(blob.id, p, "blob-color")} />
                 </div>
                 <Button
                   type="button"
                   variant="ghost"
                   size="icon-sm"
-                  aria-label={`Remove blob ${i + 1}`}
+                  translate="no"
+                  aria-label={t("Remove blob {index}", { index: i + 1 })}
                   disabled={mesh.blobs.length <= 1}
                   onClick={() =>
                     onChange((m) => {
@@ -100,7 +104,7 @@ export function MeshPreview({ value: mesh, onChange }: ToolProps<MeshDesign>) {
         {mesh.blobs.map((blob, i) => (
           <DragPoint
             key={blob.id}
-            label={`Blob ${i + 1}`}
+            label="Blob {index}" index={i + 1}
             x={blob.x}
             y={blob.y}
             color={blob.color}

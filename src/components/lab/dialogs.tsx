@@ -3,6 +3,8 @@
 import { useState } from "react";
 import { Download, Heart, Trash2 } from "lucide-react";
 import { toast } from "sonner";
+import { locale, t } from "@/i18n";
+import { useLocale } from "@/use-locale";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
@@ -24,16 +26,17 @@ export type Pasted =
   | { kind: "gradient"; layers: GradientLayer[] }
   | { kind: "box" | "text"; shadows: NonNullable<ReturnType<typeof parseShadows>>["shadows"] };
 
-const EXAMPLES = [
-  "background: linear-gradient(to right, #ff7e5f, #feb47b);",
-  "radial-gradient(circle at 30% 20%, hsl(280 90% 60%), rgb(20 20 60) 70%)",
-  "box-shadow: 0 1px 2px rgba(0,0,0,.08), 0 12px 32px -4px rgba(0,0,0,.24), inset 0 1px 0 #fff;",
-  "text-shadow: 2px 2px 0 #ff0080, 4px 4px 0 #00c2ff;",
+const EXAMPLES: [string, string][] = [
+  ["Linear gradient", "background: linear-gradient(to right, #ff7e5f, #feb47b);"],
+  ["Radial gradient", "radial-gradient(circle at 30% 20%, hsl(280 90% 60%), rgb(20 20 60) 70%)"],
+  ["Box shadow", "box-shadow: 0 1px 2px rgba(0,0,0,.08), 0 12px 32px -4px rgba(0,0,0,.24), inset 0 1px 0 #fff;"],
+  ["Text shadow", "text-shadow: 2px 2px 0 #ff0080, 4px 4px 0 #00c2ff;"],
 ];
 
 type Target = "auto" | "gradient" | "box" | "text";
 
 export function PasteDialog({ open, onOpenChange, onApply }: { open: boolean; onOpenChange: (open: boolean) => void; onApply: (pasted: Pasted) => void }) {
+  useLocale();
   const [text, setText] = useState("");
   const [target, setTarget] = useState<Target>("auto");
   const [error, setError] = useState<string | null>(null);
@@ -46,12 +49,12 @@ export function PasteDialog({ open, onOpenChange, onApply }: { open: boolean; on
       const parsed = parseGradient(input);
       if (!parsed) return setError("No gradient found. Paste something like linear-gradient(90deg, #f00, #00f).");
       onApply({ kind: "gradient", layers: parsed.layers });
-      parsed.warnings.forEach((w) => toast.warning(w));
+      parsed.warnings.forEach((w) => toast.warning(<span translate="no">{w}</span>));
     } else {
       const parsed = parseShadows(input);
       if (!parsed) return setError("Could not read a shadow. Paste something like 0 4px 12px rgba(0, 0, 0, 0.2).");
       onApply({ kind: target === "box" || target === "text" ? target : parsed.kind, shadows: parsed.shadows });
-      parsed.warnings.forEach((w) => toast.warning(w));
+      parsed.warnings.forEach((w) => toast.warning(<span translate="no">{w}</span>));
     }
     setError(null);
     onOpenChange(false);
@@ -59,12 +62,13 @@ export function PasteDialog({ open, onOpenChange, onApply }: { open: boolean; on
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-xl">
+      <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-xl">
         <DialogHeader>
           <DialogTitle>Paste CSS</DialogTitle>
           <DialogDescription>Paste a gradient, box-shadow or text-shadow value (with or without the property name) and edit it visually.</DialogDescription>
         </DialogHeader>
         <Textarea
+          dir="ltr"
           aria-label="CSS to parse"
           aria-invalid={error ? true : undefined}
           rows={6}
@@ -81,8 +85,8 @@ export function PasteDialog({ open, onOpenChange, onApply }: { open: boolean; on
           }}
         />
         {error ? (
-          <p role="alert" className="text-sm text-destructive">
-            {error}
+          <p role="alert" translate="no" className="text-sm text-destructive">
+            {t(error)}
           </p>
         ) : null}
         <div className="space-y-1.5">
@@ -92,9 +96,10 @@ export function PasteDialog({ open, onOpenChange, onApply }: { open: boolean; on
         <div className="space-y-1.5">
           <span className={labelClass}>Examples</span>
           <div className="flex flex-col items-start gap-1">
-            {EXAMPLES.map((example) => (
-              <button key={example} type="button" className="max-w-full truncate rounded font-mono text-xs text-muted-foreground underline-offset-2 outline-none hover:text-foreground hover:underline focus-visible:ring-2 focus-visible:ring-ring" onClick={() => setText(example)}>
-                {example}
+            {EXAMPLES.map(([label, example]) => (
+              <button key={example} type="button" className="flex w-full min-w-0 items-baseline gap-2 rounded text-start text-xs text-muted-foreground underline-offset-2 outline-none hover:text-foreground hover:underline focus-visible:ring-2 focus-visible:ring-ring" onClick={() => setText(example)}>
+                <span translate="no" className="max-w-1/2 shrink-0 font-medium">{t(label)}</span>
+                <code dir="ltr" className="truncate">{example}</code>
               </button>
             ))}
           </div>
@@ -123,10 +128,15 @@ const SIZES: [string, number, number][] = [
   ["Phone 1170 × 2532", 1170, 2532],
 ];
 
-export function ExportDialog({ open, onOpenChange, layers, base, name }: { open: boolean; onOpenChange: (open: boolean) => void; layers: GradientLayer[]; base?: string; name: string }) {
+export function ExportDialog({ open, onOpenChange, layers, base, name }: { open: boolean; onOpenChange: (open: boolean) => void; layers: GradientLayer[]; base?: string; name: "gradient" | "mesh" }) {
   const [size, setSize] = useState({ w: 1920, h: 1080 });
   const [busy, setBusy] = useState(false);
   const svg = layersToSvg(layers, size.w, size.h, base);
+
+  const filename = () => {
+    const title = locale() === "en" ? name : t(TOOL_LABELS[name]);
+    return `${title}-${size.w}x${size.h}`;
+  };
 
   const savePng = () => {
     setBusy(true);
@@ -142,7 +152,7 @@ export function ExportDialog({ open, onOpenChange, layers, base, name }: { open:
         canvas.toBlob((blob) => {
           setBusy(false);
           if (!blob) return toast.error("The image could not be created. Try a smaller size.");
-          downloadBlob(blob, `${name}-${size.w}x${size.h}.png`);
+          downloadBlob(blob, `${filename()}.png`);
           toast.success("PNG downloaded");
         }, "image/png");
       } catch {
@@ -176,7 +186,7 @@ export function ExportDialog({ open, onOpenChange, layers, base, name }: { open:
         <DialogFooter>
           <Button type="button" variant="outline" disabled={svg === null} onClick={() => {
               if (!svg) return;
-              downloadBlob(new Blob([svg], { type: "image/svg+xml" }), `${name}-${size.w}x${size.h}.svg`);
+              downloadBlob(new Blob([svg], { type: "image/svg+xml" }), `${filename()}.svg`);
               toast.success("SVG downloaded");
             }}>
             <Download /> SVG
@@ -220,10 +230,11 @@ export function FavouritesSheet({ open, onOpenChange, favourites, current, userG
   onLoad: (item: Favourite) => void;
   onDelete: (id: string) => void;
 }) {
+  useLocale();
   const [name, setName] = useState("");
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
-      <SheetContent side="right" className="w-[22rem] gap-0 sm:max-w-sm">
+      <SheetContent side="right" className="w-[22rem] max-w-full gap-0 sm:max-w-sm">
         <SheetHeader>
           <SheetTitle>Favourites</SheetTitle>
           <SheetDescription>Saved in this browser only. Clearing site data removes them.</SheetDescription>
@@ -232,14 +243,14 @@ export function FavouritesSheet({ open, onOpenChange, favourites, current, userG
           className="flex items-center gap-2 border-y border-border/70 px-4 py-3"
           onSubmit={(e) => {
             e.preventDefault();
-            onSave(name.trim() || `${TOOL_LABELS[current.tool]} ${favourites.filter((f) => f.tool === current.tool).length + 1}`);
+            onSave(name.trim() || `${t(TOOL_LABELS[current.tool])} ${favourites.filter((f) => f.tool === current.tool).length + 1}`);
             setName("");
           }}
         >
           <Thumb item={current} userGradient={userGradient} />
           <div className="min-w-0 flex-1 space-y-1.5">
-            <Input aria-label="Name for this design" placeholder={`Name this ${TOOL_LABELS[current.tool].toLowerCase()}`} maxLength={60} value={name} onChange={(e) => setName(e.target.value)} />
-            <Button type="submit" size="sm" className="w-full">
+            <Input dir="auto" translate="no" aria-label={t("Name for this design")} placeholder={t(`Name this ${TOOL_LABELS[current.tool].toLowerCase()}`)} maxLength={60} value={name} onChange={(e) => setName(e.target.value)} />
+            <Button type="submit" size="sm" className="h-auto min-h-8 w-full py-1 whitespace-normal">
               <Heart /> Save current design
             </Button>
           </div>
@@ -251,13 +262,13 @@ export function FavouritesSheet({ open, onOpenChange, favourites, current, userG
               <li key={item.id} className="flex items-center gap-3">
                 <Thumb item={item} userGradient={userGradient} />
                 <div className="min-w-0 flex-1">
-                  <div translate="no" className="truncate text-sm font-medium">{item.name}</div>
+                  <div translate="no" dir="auto" className="truncate text-sm font-medium">{item.name || t("Untitled")}</div>
                   <div className="font-mono text-[11px] text-muted-foreground">{TOOL_LABELS[item.tool]}</div>
                 </div>
                 <Button type="button" variant="outline" size="sm" onClick={() => onLoad(item)}>
                   Load
                 </Button>
-                <Button type="button" variant="ghost" size="icon-sm" aria-label={`Delete ${item.name}`} onClick={() => onDelete(item.id)}>
+                <Button type="button" variant="ghost" size="icon-sm" translate="no" aria-label={t("Delete {name}", { name: item.name || t("Untitled") })} onClick={() => onDelete(item.id)}>
                   <Trash2 />
                 </Button>
               </li>

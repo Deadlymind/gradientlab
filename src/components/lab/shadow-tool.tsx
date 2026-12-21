@@ -1,5 +1,7 @@
 "use client";
 
+import { t } from "@/i18n";
+import { useLocale } from "@/use-locale";
 import { useState } from "react";
 import { Layers, Plus, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -11,6 +13,7 @@ import { cn } from "@/lib/utils";
 import { AngleDial, ColorField, Section, Segmented, SliderField, type ToolProps, labelClass } from "./controls";
 
 export function ShadowControls({ value: d, onChange }: ToolProps<ShadowDesign>) {
+  useLocale();
   const [openId, setOpenId] = useState<string | null>(null);
   const set = <K extends keyof ShadowDesign>(key: K, v: ShadowDesign[K]) => onChange((s) => ({ ...s, [key]: v }), `shadow-${key}`);
   const patch = (id: string, p: Partial<ShadowLayer>, tag: string) => onChange((s) => ({ ...s, layers: s.layers.map((l) => (l.id === id ? { ...l, ...p } : l)) }), `${tag}-${id}`);
@@ -28,8 +31,9 @@ export function ShadowControls({ value: d, onChange }: ToolProps<ShadowDesign>) 
             value={d.lightAngle}
             onChange={(v) => onChange((s) => ({ ...s, lightAngle: v, layers: s.mode === "layers" ? aimShadows(s.layers, v) : s.layers }), "shadow-light")}
           />
-          <p className="text-xs text-muted-foreground">
-            The dot is the light. Shadows fall on the opposite side.{d.mode === "layers" ? " Turning it re-aims every layer and keeps its distance." : ""}
+          <p translate="no" className="text-xs text-muted-foreground">
+            {t("The dot is the light. Shadows fall on the opposite side.")}
+            {d.mode === "layers" ? ` ${t("Turning it re-aims every layer and keeps its distance.")}` : null}
           </p>
         </div>
       </Section>
@@ -86,11 +90,11 @@ export function ShadowControls({ value: d, onChange }: ToolProps<ShadowDesign>) 
                       <span className="absolute inset-0" style={{ background: formatColor(layer.color, layer.alpha) }} />
                     </span>
                     <span className="truncate font-mono text-xs">
-                      {i + 1}. {layer.inset ? "inset " : ""}
+                      {i + 1}. {layer.inset ? <span translate="no">{t("inset")} </span> : null}
                       {layer.x} {layer.y} {layer.blur} {layer.spread}
                     </span>
                   </button>
-                  <Button type="button" variant="ghost" size="icon-sm" aria-label={`Remove layer ${i + 1}`} onClick={() => onChange((s) => ({ ...s, layers: s.layers.filter((l) => l.id !== layer.id) }))}>
+                  <Button type="button" variant="ghost" size="icon-sm" translate="no" aria-label={t("Remove layer {index}", { index: i + 1 })} onClick={() => onChange((s) => ({ ...s, layers: s.layers.filter((l) => l.id !== layer.id) }))}>
                     <Trash2 />
                   </Button>
                 </div>
@@ -102,7 +106,7 @@ export function ShadowControls({ value: d, onChange }: ToolProps<ShadowDesign>) 
                       <SliderField label="Blur" value={layer.blur} min={0} max={200} unit="px" onChange={(v) => patch(layer.id, { blur: v }, "sh-blur")} />
                       <SliderField label="Spread" value={layer.spread} min={-60} max={60} unit="px" onChange={(v) => patch(layer.id, { spread: v }, "sh-spread")} />
                     </div>
-                    <ColorField label={`Layer ${i + 1} colour`} color={layer.color} alpha={layer.alpha} onChange={(p) => patch(layer.id, p, "sh-color")} />
+                    <ColorField label="Layer {index} colour" vars={{ index: i + 1 }} color={layer.color} alpha={layer.alpha} onChange={(p) => patch(layer.id, p, "sh-color")} />
                     <label className="flex items-center justify-between gap-3">
                       <span className={labelClass}>Inset</span>
                       <Switch checked={layer.inset} onCheckedChange={(v) => patch(layer.id, { inset: v }, "sh-inset")} aria-label="Inset shadow" />

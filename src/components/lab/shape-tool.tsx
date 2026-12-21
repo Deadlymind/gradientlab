@@ -1,5 +1,7 @@
 "use client";
 
+import { t } from "@/i18n";
+import { useLocale } from "@/use-locale";
 import { Link2, Plus, Shuffle, Trash2, Unlink2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { CLIP_PRESETS, type ClipDesign, type RadiusDesign, type ShapeDesign, clipCss, radiusCss } from "@/lib/lab/designs";
@@ -62,6 +64,7 @@ function RadiusControls({ value: r, onChange }: ToolProps<RadiusDesign>) {
 }
 
 function ClipControls({ value: c, onChange }: ToolProps<ClipDesign>) {
+  useLocale();
   const set = <K extends keyof ClipDesign>(key: K, v: ClipDesign[K]) => onChange((s) => ({ ...s, [key]: v }), `clip-${key}`);
   return (
     <>
@@ -92,7 +95,7 @@ function ClipControls({ value: c, onChange }: ToolProps<ClipDesign>) {
             </div>
           </Section>
           <Section
-            title={`Points (${c.points.length})`}
+            title={<span translate="no">{t("Points ({count})", { count: c.points.length })}</span>}
             action={
               <Button
                 type="button"
@@ -115,9 +118,9 @@ function ClipControls({ value: c, onChange }: ToolProps<ClipDesign>) {
               {c.points.map((p, i) => (
                 <li key={p.id} className="flex items-center gap-1">
                   <span className="w-4 font-mono text-[11px] text-muted-foreground">{i + 1}</span>
-                  <NumberInput className="w-14" label={`Point ${i + 1} X`} value={p.x} min={0} max={100} onChange={(x) => onChange((s) => ({ ...s, points: s.points.map((q) => (q.id === p.id ? { ...q, x } : q)) }), `pt-${p.id}`)} />
-                  <NumberInput className="w-14" label={`Point ${i + 1} Y`} value={p.y} min={0} max={100} onChange={(y) => onChange((s) => ({ ...s, points: s.points.map((q) => (q.id === p.id ? { ...q, y } : q)) }), `pt-${p.id}`)} />
-                  <Button type="button" variant="ghost" size="icon-xs" aria-label={`Remove point ${i + 1}`} disabled={c.points.length <= 3} onClick={() => onChange((s) => ({ ...s, points: s.points.filter((q) => q.id !== p.id) }))}>
+                  <NumberInput className="w-14" label="Point {index} X" index={i + 1} value={p.x} min={0} max={100} onChange={(x) => onChange((s) => ({ ...s, points: s.points.map((q) => (q.id === p.id ? { ...q, x } : q)) }), `pt-${p.id}`)} />
+                  <NumberInput className="w-14" label="Point {index} Y" index={i + 1} value={p.y} min={0} max={100} onChange={(y) => onChange((s) => ({ ...s, points: s.points.map((q) => (q.id === p.id ? { ...q, y } : q)) }), `pt-${p.id}`)} />
+                  <Button type="button" variant="ghost" size="icon-xs" translate="no" aria-label={t("Remove point {index}", { index: i + 1 })} disabled={c.points.length <= 3} onClick={() => onChange((s) => ({ ...s, points: s.points.filter((q) => q.id !== p.id) }))}>
                     <Trash2 />
                   </Button>
                 </li>
@@ -173,6 +176,7 @@ export function ShapeControls({ value: shape, onChange }: ToolProps<ShapeDesign>
 }
 
 export function ShapePreview({ value: shape, onChange, userGradient }: ToolProps<ShapeDesign> & { userGradient: string }) {
+  useLocale();
   const { radius: r, clip: c } = shape;
   const fill: React.CSSProperties = { backgroundColor: "#5b2bff", backgroundImage: userGradient };
   const setRadius = (side: "top" | "right" | "bottom" | "left", v: number) => onChange((s) => ({ ...s, radius: { ...s.radius, [side]: v } }), `blob-${side}`);
@@ -206,7 +210,8 @@ export function ShapePreview({ value: shape, onChange, userGradient }: ToolProps
                       key={`mid-${p.id}`}
                       type="button"
                       tabIndex={-1}
-                      aria-label={`Add a point after point ${i + 1}`}
+                      translate="no"
+                      aria-label={t("Add a point after point {index}", { index: i + 1 })}
                       className="absolute z-[5] grid size-4 -translate-x-1/2 -translate-y-1/2 place-items-center rounded-full border border-foreground/40 bg-background/90 text-[10px] leading-none text-foreground opacity-60 hover:opacity-100"
                       style={{ left: `${(p.x + next.x) / 2}%`, top: `${(p.y + next.y) / 2}%` }}
                       onClick={() =>
@@ -224,7 +229,7 @@ export function ShapePreview({ value: shape, onChange, userGradient }: ToolProps
                 {c.points.map((p, i) => (
                   <DragPoint
                     key={p.id}
-                    label={`Point ${i + 1}`}
+                    label="Point {index}" index={i + 1}
                     x={p.x}
                     y={p.y}
                     className="size-4"

@@ -1,3 +1,4 @@
+import { t } from "@/i18n";
 import { parseColor, round } from "./color";
 import { type GradientLayer, type GradientType, type RadialSize, HUES, RADIAL_SIZES, SPACES, makeLayer, makeStop, uid } from "./gradient";
 import type { Hue, Space } from "./color";
@@ -94,7 +95,7 @@ function parseLayer(type: GradientType, repeating: boolean, body: string, warnin
     if (method) {
       config = config.replace(method[0], " ");
       if ((SPACES as string[]).includes(method[1])) layer.space = method[1] as Space;
-      else warnings.push(`Interpolation space "${method[1]}" is not editable here, so sRGB is used.`);
+      else warnings.push(t("Interpolation space \"{space}\" is not editable here, so sRGB is used.", { space: method[1] }));
       if (method[2] && (HUES as string[]).includes(method[2]) && layer.space === "oklch") layer.hue = method[2] as Hue;
     }
     const at = /\bat\s+(.+)$/.exec(config);
@@ -102,7 +103,7 @@ function parseLayer(type: GradientType, repeating: boolean, body: string, warnin
       config = config.replace(at[0], " ");
       const pos = parsePosition(at[1]);
       if (pos) Object.assign(layer, pos);
-      else warnings.push(`Position "${at[1].trim()}" uses lengths, so the centre was reset to 50% 50%.`);
+      else warnings.push(t("Position \"{position}\" uses lengths, so the centre was reset to 50% 50%.", { position: at[1].trim() }));
     }
     config = config.trim();
     if (type === "linear") {
@@ -110,7 +111,7 @@ function parseLayer(type: GradientType, repeating: boolean, body: string, warnin
         const side = config.slice(3).trim().replace(/\s+/g, " ");
         if (side in SIDE_ANGLES) {
           layer.angle = SIDE_ANGLES[side];
-          if (side.includes(" ")) warnings.push(`"to ${side}" depends on the element's shape. It was converted to ${layer.angle}deg.`);
+          if (side.includes(" ")) warnings.push(t("\"to {side}\" depends on the element's shape. It was converted to {angle}deg.", { side, angle: layer.angle }));
         }
       } else if (config) {
         const deg = toDegrees(config.split(/\s+/)[0]);
@@ -128,7 +129,7 @@ function parseLayer(type: GradientType, repeating: boolean, body: string, warnin
       else if (explicit.length === 1) layer.shape = "circle";
       const size = words.find((w) => (RADIAL_SIZES as string[]).includes(w));
       if (size) layer.size = size as RadialSize;
-      if (explicit.length) warnings.push("An explicit radial size was replaced with farthest-corner.");
+      if (explicit.length) warnings.push(t("An explicit radial size was replaced with farthest-corner."));
     }
   }
 
@@ -152,12 +153,12 @@ function parseLayer(type: GradientType, repeating: boolean, body: string, warnin
       tokens.pop();
     }
     if (tokens.length === 0) {
-      if (positions.length) warnings.push("Colour hints (a position on its own between two stops) are not supported and were skipped.");
+      if (positions.length) warnings.push(t("Colour hints (a position on its own between two stops) are not supported and were skipped."));
       continue;
     }
     const color = parseColor(tokens.join(" "));
     if (!color) {
-      warnings.push(`Could not read the colour "${tokens.join(" ")}".`);
+      warnings.push(t("Could not read the colour \"{color}\".", { color: tokens.join(" ") }));
       continue;
     }
     if (positions.length === 0) raw.push({ color: color.hex, alpha: color.alpha, pos: null, unit: "%" });
@@ -168,13 +169,13 @@ function parseLayer(type: GradientType, repeating: boolean, body: string, warnin
 
   const usesPx = type !== "conic" && raw.some((s) => s.unit === "px" && s.pos !== null && s.pos !== 0);
   if (usesPx && raw.some((s) => s.unit === "%" && s.pos !== null && s.pos !== 0)) {
-    warnings.push("Stops mix pixels and percentages. Percentages were read as pixels.");
+    warnings.push(t("Stops mix pixels and percentages. Percentages were read as pixels."));
   }
   // CSS fix-up: missing first and last positions, positions that go backwards, then even spacing.
   const definedMax = Math.max(0, ...raw.map((s) => s.pos ?? 0));
   if (raw[0].pos === null) raw[0].pos = 0;
   if (raw[raw.length - 1].pos === null) {
-    if (usesPx) warnings.push(`The last stop has no position. It was placed at ${Math.max(definedMax, 100)}px, not at 100%.`);
+    if (usesPx) warnings.push(t("The last stop has no position. It was placed at {distance}px, not at 100%.", { distance: Math.max(definedMax, 100) }));
     raw[raw.length - 1].pos = usesPx ? Math.max(definedMax, 100) : 100;
   }
   let floor = raw[0].pos;
@@ -192,7 +193,7 @@ function parseLayer(type: GradientType, repeating: boolean, body: string, warnin
     for (let k = i; k < j; k++) raw[k].pos = from + ((to - from) * (k - i + 1)) / (j - i + 1);
   }
 
-  if (raw.some((s) => (s.pos as number) < 0)) warnings.push("Stop positions below 0 are not supported and were moved to 0.");
+  if (raw.some((s) => (s.pos as number) < 0)) warnings.push(t("Stop positions below 0 are not supported and were moved to 0."));
   const max = Math.max(...raw.map((s) => s.pos as number));
   layer.unit = usesPx ? "px" : "%";
   layer.scale = (usesPx || repeating || max > 100) && max > 0 ? round(max) : 100;
@@ -210,7 +211,7 @@ export function parseGradient(input: string): ParsedGradient | null {
     // (no-repeat, fixed, center / cover, a colour) does not hide it.
     const open = /(repeating-)?(linear|radial|conic)-gradient\(/i.exec(part);
     if (!open) {
-      if (part) warnings.push(`"${part.length > 40 ? `${part.slice(0, 40)}…` : part}" is not a gradient and was skipped.`);
+      if (part) warnings.push(t("\"{part}\" is not a gradient and was skipped.", { part: part.length > 40 ? `${part.slice(0, 40)}…` : part }));
       continue;
     }
     const start = open.index + open[0].length;
@@ -247,12 +248,12 @@ export function parseShadows(input: string): ParsedShadows | null {
       else rest.push(token);
     }
     if (lengths.length < 2 || lengths.length > 4) {
-      if (part.toLowerCase() !== "none") warnings.push(`Could not read the shadow "${part}".`);
+      if (part.toLowerCase() !== "none") warnings.push(t("Could not read the shadow \"{part}\".", { part }));
       continue;
     }
     const color = rest.length ? parseColor(rest.join(" ")) : { hex: "#000000", alpha: 1 };
     if (!color) {
-      warnings.push(`Could not read the colour "${rest.join(" ")}".`);
+      warnings.push(t("Could not read the colour \"{color}\".", { color: rest.join(" ") }));
       continue;
     }
     shadows.push({ id: uid(), x: lengths[0], y: lengths[1], blur: Math.max(0, lengths[2] ?? 0), spread: lengths[3] ?? 0, color: color.hex, alpha: color.alpha, inset });

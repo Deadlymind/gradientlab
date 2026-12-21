@@ -4,9 +4,11 @@ import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from "r
 import { useSearchParams } from "next/navigation";
 import { Blend, ClipboardPaste, Grip, Heart, Link2, PanelTop, Redo2, Shapes, Shuffle, Square, Type, Undo2 } from "lucide-react";
 import { toast } from "sonner";
+import { plural, t } from "@/i18n";
+import { useLocale } from "@/use-locale";
 import { Button } from "@/components/ui/button";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
-import { meshLayers } from "@/lib/lab/designs";
+import { meshLayers, SAMPLE_TEXT } from "@/lib/lab/designs";
 import { gradientCss, uid, visibleLayers } from "@/lib/lab/gradient";
 import { getOutput } from "@/lib/lab/output";
 import { randomGradient, randomMesh } from "@/lib/lab/presets";
@@ -36,7 +38,7 @@ import { GradientControls, GradientPreview } from "./gradient-tool";
 import { MeshControls, MeshPreview } from "./mesh-tool";
 import { ShadowControls, ShadowPreview } from "./shadow-tool";
 import { ShapeControls, ShapePreview, randomBlob } from "./shape-tool";
-import { TextControls, TextPreview } from "./text-tool";
+import { TextControls, TextPreview, sampleText } from "./text-tool";
 
 const TOOL_ICONS: Record<ToolId, React.ComponentType<{ className?: string }>> = { gradient: Blend, mesh: Grip, shadow: Square, text: Type, glass: PanelTop, shape: Shapes };
 
@@ -81,6 +83,10 @@ function initialHistory(params: URLSearchParams): History {
 }
 
 function currentToolData(state: LabState): ToolData {
+  // Freeze the displayed sample in favourites and shared links, just like typed text.
+  if (state.tool === "text" && state.text[SAMPLE_TEXT]) {
+    return { tool: "text", data: { ...state.text, [SAMPLE_TEXT]: false, text: sampleText(state.text) } };
+  }
   return { tool: state.tool, data: state[state.tool] } as ToolData;
 }
 
@@ -101,6 +107,7 @@ function ToolbarButton({ label, shortcut, children, ...props }: React.ComponentP
 }
 
 export function Workspace() {
+  useLocale();
   const params = useSearchParams();
   const [history, dispatch] = useReducer(reducer, params, initialHistory);
   const state = history.present;
@@ -139,7 +146,11 @@ export function Workspace() {
 
   // A shared link or ?tool= has been applied, so drop it from the address bar.
   useEffect(() => {
-    if (params.has("d") || params.has("tool")) window.history.replaceState(null, "", window.location.pathname);
+    if (!params.has("d") && !params.has("tool")) return;
+    const url = new URL(window.location.href);
+    url.searchParams.delete("d");
+    url.searchParams.delete("tool");
+    window.history.replaceState(window.history.state, "", url);
   }, [params]);
 
   // Everything changed while one pointer is held down is a single drag.
@@ -181,7 +192,8 @@ export function Workspace() {
     return () => window.removeEventListener("keydown", onKey);
   }, [undo, redo]);
 
-  const output = useMemo(() => getOutput(state), [state]);
+  const usage = t("Use it with:");
+  const output = useMemo(() => getOutput(state, usage), [state, usage]);
   const userGradient = useMemo(() => gradientCss(state.gradient), [state.gradient]);
   const exportLayers = useMemo(() => (state.tool === "mesh" ? meshLayers(state.mesh) : visibleLayers(state.gradient)), [state.tool, state.mesh, state.gradient]);
   const canExport = state.tool === "gradient" || state.tool === "mesh";
@@ -196,13 +208,13 @@ export function Workspace() {
   const applyPasted = (pasted: Pasted) => {
     if (pasted.kind === "gradient") {
       update((s) => ({ ...s, tool: "gradient", gradient: { layers: pasted.layers, activeId: pasted.layers[0].id } }));
-      toast.success(`Parsed ${pasted.layers.length} gradient layer${pasted.layers.length === 1 ? "" : "s"}`);
+      toast.success(<span translate="no">{plural(pasted.layers.length, "Parsed {count} gradient layer", "Parsed {count} gradient layers")}</span>);
     } else if (pasted.kind === "box") {
       update((s) => ({ ...s, tool: "shadow", shadow: { ...s.shadow, mode: "layers", layers: pasted.shadows.map((l) => ({ ...l, id: uid() })) } }));
-      toast.success(`Parsed ${pasted.shadows.length} box-shadow layer${pasted.shadows.length === 1 ? "" : "s"}`);
+      toast.success(<span translate="no">{plural(pasted.shadows.length, "Parsed {count} box-shadow layer", "Parsed {count} box-shadow layers")}</span>);
     } else {
       update((s) => ({ ...s, tool: "text", text: { ...s.text, shadows: pasted.shadows.map((l) => makeTextShadow({ x: l.x, y: l.y, blur: l.blur, color: l.color, alpha: l.alpha })) } }));
-      toast.success(`Parsed ${pasted.shadows.length} text-shadow layer${pasted.shadows.length === 1 ? "" : "s"}`);
+      toast.success(<span translate="no">{plural(pasted.shadows.length, "Parsed {count} text-shadow layer", "Parsed {count} text-shadow layers")}</span>);
     }
   };
 
@@ -243,7 +255,7 @@ export function Workspace() {
             );
           })}
         </div>
-        <div className="ml-auto flex flex-wrap items-center gap-1.5">
+        <div className="ms-auto flex flex-wrap items-center gap-1.5">
           <ToolbarButton label="Undo" shortcut="Ctrl+Z" size="icon-sm" disabled={history.past.length === 0} onClick={undo}>
             <Undo2 />
           </ToolbarButton>
@@ -305,12 +317,12 @@ export function Workspace() {
         userGradient={userGradient}
         onSave={(name) => {
           storeFavourites([{ ...currentToolData(state), id: uid(), name, at: Date.now() }, ...favourites]);
-          toast.success(`Saved “${name}”`);
+          toast.success(<span translate="no">{t("Saved “{name}”", { name })}</span>);
         }}
         onLoad={(item) => {
           update((s) => applyToolData(s, { tool: item.tool, data: item.data } as ToolData));
           setFavOpen(false);
-          toast.success(`Loaded “${item.name}”`);
+          toast.success(<span translate="no">{t("Loaded “{name}”", { name: item.name || t("Untitled") })}</span>);
         }}
         onDelete={(id) => storeFavourites(favourites.filter((f) => f.id !== id))}
       />

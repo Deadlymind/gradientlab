@@ -1,5 +1,7 @@
 "use client";
 
+import { t } from "@/i18n";
+import { useLocale } from "@/use-locale";
 import { useState } from "react";
 import { ImageDown, Info } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -16,6 +18,7 @@ const TABS = [
 type TabId = (typeof TABS)[number]["id"];
 
 export function CodePanel({ output, onExport }: { output: Output; onExport?: () => void }) {
+  useLocale();
   const [wanted, setWanted] = useState<TabId>("css");
   const hasSvg = output.svg !== null || Boolean(output.notes.svg);
   const tab: TabId = wanted === "svg" && !hasSvg ? "css" : wanted;
@@ -24,7 +27,7 @@ export function CodePanel({ output, onExport }: { output: Output; onExport?: () 
   return (
     <div className="overflow-hidden rounded-2xl border border-border bg-card">
       <div className="flex flex-wrap items-center gap-2 border-b border-border/70 px-3 py-2">
-        <div role="tablist" aria-label="Code format" className="flex gap-0.5">
+        <div role="tablist" aria-label="Code format" className="flex flex-wrap gap-0.5">
           {TABS.filter((t) => t.id !== "svg" || hasSvg).map((t) => (
             <button
               key={t.id}
@@ -43,7 +46,7 @@ export function CodePanel({ output, onExport }: { output: Output; onExport?: () 
             </button>
           ))}
         </div>
-        <div className="ml-auto flex gap-1.5">
+        <div className="ms-auto flex flex-wrap gap-1.5">
           {onExport ? (
             <Button type="button" variant="outline" size="sm" onClick={onExport}>
               <ImageDown /> Export image
@@ -54,13 +57,13 @@ export function CodePanel({ output, onExport }: { output: Output; onExport?: () 
       </div>
       <div id="code-panel" role="tabpanel" aria-labelledby={`code-tab-${tab}`}>
         {code ? (
-          <pre data-code={tab} tabIndex={0} className="max-h-72 overflow-auto p-4 font-mono text-[12.5px] leading-relaxed [overflow-wrap:anywhere] whitespace-pre-wrap outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset">
+          <pre dir="ltr" data-code={tab} tabIndex={0} className="max-h-72 overflow-auto p-4 font-mono text-[12.5px] leading-relaxed [overflow-wrap:anywhere] whitespace-pre-wrap outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset">
             <code>{code}</code>
           </pre>
         ) : null}
         {note ? (
           <p className={cn("flex gap-2 px-4 pb-3 text-xs text-muted-foreground", !code && "pt-4")}>
-            <Info className="mt-0.5 size-3.5 shrink-0" /> {note}
+            <Info className="mt-0.5 size-3.5 shrink-0" /> <span translate="no">{t(note)}</span>
           </p>
         ) : null}
       </div>

@@ -21,7 +21,12 @@ export function meshLayers(mesh: MeshDesign): GradientLayer[] {
 
 // --- Text ---------------------------------------------------------------------------------
 
+// A symbol survives history edits but is omitted from shared and saved design JSON.
+export const SAMPLE_TEXT = Symbol("sampleText");
+export const SAMPLE_LABEL = "Gradient Lab";
+
 export type TextDesign = {
+  [SAMPLE_TEXT]?: boolean;
   text: string;
   fontSize: number;
   weight: number;
@@ -131,14 +136,14 @@ export function clipCss(c: ClipDesign): string {
 }
 
 /** The clip shape as an SVG `<clipPath>` that scales with the element it is applied to. */
-export function clipSvg(c: ClipDesign): string {
+export function clipSvg(c: ClipDesign, usage = "Use it with:"): string {
   const n = (v: number) => round(v / 100, 4);
   let shape: string;
   if (c.type === "polygon") shape = `<polygon points="${c.points.map((pt) => `${n(pt.x)},${n(pt.y)}`).join(" ")}"/>`;
   else if (c.type === "circle") shape = `<circle cx="${n(c.cx)}" cy="${n(c.cy)}" r="${n(c.r)}"/>`;
   else if (c.type === "ellipse") shape = `<ellipse cx="${n(c.cx)}" cy="${n(c.cy)}" rx="${n(c.rx)}" ry="${n(c.ry)}"/>`;
   else shape = `<rect x="${n(c.left)}" y="${n(c.top)}" width="${n(100 - c.left - c.right)}" height="${n(100 - c.top - c.bottom)}"/>`;
-  return `<svg xmlns="http://www.w3.org/2000/svg" width="0" height="0">\n  <defs>\n    <clipPath id="shape" clipPathUnits="objectBoundingBox">\n      ${shape}\n    </clipPath>\n  </defs>\n</svg>\n\n<!-- Use it with: clip-path: url(#shape); -->`;
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="0" height="0">\n  <defs>\n    <clipPath id="shape" clipPathUnits="objectBoundingBox">\n      ${shape}\n    </clipPath>\n  </defs>\n</svg>\n\n<!-- ${usage.replace(/-{2,}/g, "—")} clip-path: url(#shape); -->`;
 }
 
 const pts = (list: number[][]): ClipPoint[] => list.map(([x, y]) => ({ id: uid(), x, y }));

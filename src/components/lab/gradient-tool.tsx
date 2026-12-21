@@ -1,5 +1,7 @@
 "use client";
 
+import { rtl, t } from "@/i18n";
+import { useLocale } from "@/use-locale";
 import { useMemo } from "react";
 import { ArrowDown, ArrowUp, Copy, Eye, EyeOff, FlipHorizontal2, Plus, Rows3, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -34,6 +36,7 @@ const clamp = (v: number, min: number, max: number) => Math.min(max, Math.max(mi
 
 /** The bar of colour stops: click the bar to add a stop, drag a handle to move it, Delete to remove it. */
 export function StopBar({ layer, selectedId, onSelect, onChange }: { layer: GradientLayer; selectedId: string | null; onSelect: (id: string) => void; onChange: ToolProps<GradientLayer>["onChange"] }) {
+  useLocale();
   const strip = layerCss({ ...layer, type: "linear", angle: 90, repeating: false, scale: 100, unit: "%" });
   const posFromPointer = (clientX: number, el: HTMLElement) => {
     const rect = el.getBoundingClientRect();
@@ -65,7 +68,8 @@ export function StopBar({ layer, selectedId, onSelect, onChange }: { layer: Grad
             key={stop.id}
             type="button"
             role="slider"
-            aria-label={`Colour stop ${stop.color}`}
+            translate="no"
+            aria-label={t("Colour stop {color}", { color: stop.color })}
             aria-valuemin={0}
             aria-valuemax={100}
             aria-valuenow={Math.round(stop.pos)}
@@ -111,7 +115,7 @@ function StopRows({ layer, selectedId, onSelect, onChange }: { layer: GradientLa
           onPointerDown={() => onSelect(stop.id)}
         >
           <div className="min-w-0 flex-1">
-            <ColorField label={`Stop at ${Math.round(stop.pos)}%`} color={stop.color} alpha={stop.alpha} onChange={(p) => patch(stop.id, p, "stop-color")} />
+            <ColorField label="Stop at {position}%" vars={{ position: Math.round(stop.pos) }} color={stop.color} alpha={stop.alpha} onChange={(p) => patch(stop.id, p, "stop-color")} />
           </div>
           <NumberInput label="Stop position in percent" className="w-14" value={stop.pos} min={0} max={100} onChange={(pos) => patch(stop.id, { pos }, "stop-pos")} />
           <Button
@@ -144,6 +148,7 @@ const spaceOptions = [
 
 /** Everything about one gradient layer. Also used for the text fill. */
 export function LayerEditor({ value: layer, onChange, selectedStop, onSelectStop }: ToolProps<GradientLayer> & { selectedStop: string | null; onSelectStop: (id: string) => void }) {
+  useLocale();
   const set = <K extends keyof GradientLayer>(key: K, v: GradientLayer[K], tag?: string) => onChange((l) => ({ ...l, [key]: v }), tag ?? `layer-${key}`);
   const showTile = layer.repeating || layer.unit === "px" || layer.scale !== 100;
   return (
@@ -231,14 +236,14 @@ export function LayerEditor({ value: layer, onChange, selectedStop, onSelectStop
             <Segmented label="Shape" value={layer.shape} options={[{ value: "ellipse", label: "Ellipse" }, { value: "circle", label: "Circle" }]} onChange={(v) => set("shape", v)} />
             <div className="flex items-center justify-between gap-3">
               <span className={labelClass}>Size</span>
-              <Select value={layer.size} onValueChange={(v) => set("size", v as RadialSize)}>
-                <SelectTrigger size="sm" className="w-44" aria-label="Radial size">
+              <Select dir={rtl() ? "rtl" : "ltr"} value={layer.size} onValueChange={(v) => set("size", v as RadialSize)}>
+                <SelectTrigger size="sm" className="min-h-8 data-[size=sm]:h-auto w-52 max-w-[65%] whitespace-normal" aria-label="Radial size">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
                   {RADIAL_SIZES.map((s) => (
                     <SelectItem key={s} value={s}>
-                      {s}
+                      <span translate="no">{t(s)}</span>
                     </SelectItem>
                   ))}
                 </SelectContent>
@@ -267,14 +272,14 @@ export function LayerEditor({ value: layer, onChange, selectedStop, onSelectStop
             <SliderField label="Extra stops per segment" value={layer.smoothSteps} min={1} max={12} onChange={(v) => set("smoothSteps", v)} />
             <div className="flex items-center justify-between gap-3">
               <span className={labelClass}>Easing</span>
-              <Select value={layer.ease} onValueChange={(v) => set("ease", v as Ease)}>
-                <SelectTrigger size="sm" className="w-36" aria-label="Easing">
+              <Select dir={rtl() ? "rtl" : "ltr"} value={layer.ease} onValueChange={(v) => set("ease", v as Ease)}>
+                <SelectTrigger size="sm" className="min-h-8 data-[size=sm]:h-auto w-44 max-w-[60%] whitespace-normal" aria-label="Easing">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
                   {EASES.map((e) => (
                     <SelectItem key={e} value={e}>
-                      {e}
+                      <span translate="no">{t(e)}</span>
                     </SelectItem>
                   ))}
                 </SelectContent>
@@ -290,14 +295,14 @@ export function LayerEditor({ value: layer, onChange, selectedStop, onSelectStop
             {layer.space === "oklch" ? (
               <div className="flex items-center justify-between gap-3">
                 <span className={labelClass}>Hue direction</span>
-                <Select value={layer.hue} onValueChange={(v) => set("hue", v as Hue)}>
-                  <SelectTrigger size="sm" className="w-36" aria-label="Hue direction">
+                <Select dir={rtl() ? "rtl" : "ltr"} value={layer.hue} onValueChange={(v) => set("hue", v as Hue)}>
+                  <SelectTrigger size="sm" className="min-h-8 data-[size=sm]:h-auto w-44 max-w-[60%] whitespace-normal" aria-label="Hue direction">
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
                     {HUES.map((h) => (
                       <SelectItem key={h} value={h}>
-                        {h}
+                        <span translate="no">{t(h)}</span>
                       </SelectItem>
                     ))}
                   </SelectContent>
@@ -313,10 +318,12 @@ export function LayerEditor({ value: layer, onChange, selectedStop, onSelectStop
 
 function layerName(layer: GradientLayer): string {
   const kind = `${layer.repeating ? "Repeating " : ""}${layer.type}`;
-  return `${kind.charAt(0).toUpperCase()}${kind.slice(1)}${layer.type === "radial" ? "" : ` ${Math.round(layer.angle)}°`}`;
+  const label = t(kind.charAt(0).toUpperCase() + kind.slice(1));
+  return layer.type === "radial" ? label : `${label} ${Math.round(layer.angle)}°`;
 }
 
 export function GradientControls({ value: design, onChange, selectedStop, onSelectStop }: ToolProps<GradientDesign> & { selectedStop: string | null; onSelectStop: (id: string) => void }) {
+  useLocale();
   const active = design.layers.find((l) => l.id === design.activeId) ?? design.layers[0];
   const index = design.layers.indexOf(active);
   const setLayer: ToolProps<GradientLayer>["onChange"] = (recipe, tag) =>
@@ -355,7 +362,7 @@ export function GradientControls({ value: design, onChange, selectedStop, onSele
                 <span className="bg-checker relative size-7 shrink-0 overflow-hidden rounded-md border border-border">
                   <span className="absolute inset-0" style={{ backgroundImage: layerCss(layer) }} />
                 </span>
-                <span className="truncate text-sm">{layerName(layer)}</span>
+                <span translate="no" className="truncate text-sm">{layerName(layer)}</span>
                 <span className="font-mono text-[10px] text-muted-foreground">{i === 0 ? "top" : i === design.layers.length - 1 ? "bottom" : ""}</span>
               </button>
               <Button type="button" variant="ghost" size="icon-sm" aria-label={layer.visible ? "Hide layer" : "Show layer"} onClick={() => onChange((d) => ({ ...d, layers: d.layers.map((l) => (l.id === layer.id ? { ...l, visible: !l.visible } : l)) }))}>
@@ -426,6 +433,7 @@ const grade = (ratio: number) => (ratio >= 7 ? "AAA" : ratio >= 4.5 ? "AA" : rat
 
 /** How readable white and black text would be over the layers, judged at the worst spot. */
 export function ContrastHint({ layers, base }: { layers: GradientLayer[]; base?: string }) {
+  useLocale();
   const result = useMemo(() => {
     const w = 24;
     const h = 15;
@@ -442,8 +450,8 @@ export function ContrastHint({ layers, base }: { layers: GradientLayer[]; base?:
   const best = result.minWhite >= result.minBlack ? "white" : "black";
   const row = (name: "white" | "black", ratio: number) => (
     <div className={cn("flex items-center gap-2 rounded-md px-2 py-1", best === name && "bg-muted")}>
-      <span className={cn("grid size-5 place-items-center rounded border border-border text-[11px] font-bold", name === "white" ? "bg-neutral-900 text-white" : "bg-white text-black")}>A</span>
-      <span className="text-xs capitalize">{name} text</span>
+      <span translate="no" className={cn("grid size-5 place-items-center rounded border border-border text-[11px] font-bold", name === "white" ? "bg-neutral-900 text-white" : "bg-white text-black")}>{t("A")}</span>
+      <span translate="no" className="text-xs capitalize">{t(`${name} text`)}</span>
       <span className="tabular font-mono text-xs">{ratio.toFixed(2)}:1</span>
       <span className={cn("rounded px-1.5 py-0.5 font-mono text-[10px]", ratio >= 4.5 ? "bg-emerald-500/15 text-emerald-700 dark:text-emerald-400" : ratio >= 3 ? "bg-amber-500/15 text-amber-700 dark:text-amber-400" : "bg-red-500/15 text-red-700 dark:text-red-400")}>{grade(ratio)}</span>
     </div>
@@ -459,6 +467,7 @@ export function ContrastHint({ layers, base }: { layers: GradientLayer[]; base?:
 }
 
 export function GradientPreview({ value: design, onChange }: ToolProps<GradientDesign>) {
+  useLocale();
   const active = design.layers.find((l) => l.id === design.activeId) ?? design.layers[0];
   const layers = useMemo(() => visibleLayers(design), [design]);
   const best = useMemo(() => {
@@ -471,8 +480,8 @@ export function GradientPreview({ value: design, onChange }: ToolProps<GradientD
     <div className="space-y-3">
       <div className="bg-checker relative aspect-[16/10] w-full overflow-hidden rounded-2xl border border-border">
         <div data-preview="gradient" className="absolute inset-0" style={{ backgroundImage: gradientCss(design) }} />
-        <span className="pointer-events-none absolute bottom-3 left-4 font-heading text-2xl font-bold select-none" style={{ color: best }}>
-          Aa
+        <span translate="no" className="pointer-events-none absolute bottom-3 start-4 font-heading text-2xl font-bold select-none" style={{ color: best }}>
+          {t("Aa")}
         </span>
         {active.type !== "linear" && active.visible ? (
           <DragPoint

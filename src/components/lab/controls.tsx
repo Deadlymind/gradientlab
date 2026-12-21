@@ -1,5 +1,7 @@
 "use client";
 
+import { t } from "@/i18n";
+import { useLocale } from "@/use-locale";
 import { useId, useRef, useState } from "react";
 import { Check, Copy } from "lucide-react";
 import { toast } from "sonner";
@@ -15,10 +17,10 @@ const clamp = (v: number, min: number, max: number) => Math.min(max, Math.max(mi
 
 export const labelClass = "font-mono text-[11px] uppercase tracking-[0.08em] text-muted-foreground";
 
-export function Section({ title, action, children, className }: { title: string; action?: React.ReactNode; children: React.ReactNode; className?: string }) {
+export function Section({ title, action, children, className }: { title: React.ReactNode; action?: React.ReactNode; children: React.ReactNode; className?: string }) {
   return (
     <section className={cn("space-y-3 border-b border-border/70 px-4 py-4 last:border-b-0", className)}>
-      <div className="flex min-h-6 items-center justify-between gap-2">
+      <div className="flex min-h-6 flex-wrap items-center justify-between gap-2">
         <h3 className="font-heading text-sm font-semibold tracking-tight">{title}</h3>
         {action}
       </div>
@@ -27,14 +29,17 @@ export function Section({ title, action, children, className }: { title: string;
   );
 }
 
-export function NumberInput({ value, min, max, step = 1, onChange, label, className, id }: { value: number; min: number; max: number; step?: number; onChange: (v: number) => void; label?: string; className?: string; id?: string }) {
+export function NumberInput({ value, min, max, step = 1, onChange, label, className, id, index }: { value: number; min: number; max: number; step?: number; onChange: (v: number) => void; label?: string; className?: string; id?: string; index?: number }) {
+  useLocale();
   const [draft, setDraft] = useState<string | null>(null);
   return (
     <input
       id={id}
       type="number"
+      dir="ltr"
       inputMode="decimal"
-      aria-label={label}
+      translate="no"
+      aria-label={label ? t(label, index === undefined ? undefined : { index }) : undefined}
       className={cn("tabular h-7 w-16 rounded-md border border-input bg-transparent px-1.5 text-right font-mono text-xs outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/40", className)}
       value={draft ?? String(round(value, step < 1 ? 2 : 1))}
       min={min}
@@ -54,7 +59,7 @@ export function SliderField({ label, value, min, max, step = 1, unit, onChange }
   const id = useId();
   return (
     <div className="space-y-1.5">
-      <div className="flex items-center justify-between gap-2">
+      <div className="flex flex-wrap items-center justify-between gap-2">
         <label htmlFor={id} className={labelClass}>
           {label}
         </label>
@@ -79,7 +84,7 @@ export function Segmented<T extends string>({ value, options, onChange, label, c
           aria-checked={o.value === value}
           onClick={() => o.value !== value && onChange(o.value)}
           className={cn(
-            "h-7 flex-1 rounded-md px-2 text-xs font-medium whitespace-nowrap text-muted-foreground outline-none transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring",
+            "min-h-7 min-w-0 flex-1 rounded-md px-2 py-1 text-xs font-medium [overflow-wrap:anywhere] whitespace-normal text-muted-foreground outline-none transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring",
             o.value === value && "bg-background text-foreground shadow-sm",
           )}
         >
@@ -91,19 +96,21 @@ export function Segmented<T extends string>({ value, options, onChange, label, c
 }
 
 /** A swatch that opens the system colour picker, plus a text field that accepts any CSS colour. */
-export function ColorField({ color, alpha, onChange, label, showAlpha = true }: { color: string; alpha?: number; onChange: (patch: { color?: string; alpha?: number }) => void; label: string; showAlpha?: boolean }) {
+export function ColorField({ color, alpha, onChange, label, vars, showAlpha = true }: { color: string; alpha?: number; onChange: (patch: { color?: string; alpha?: number }) => void; label: string; vars?: Record<string, number>; showAlpha?: boolean }) {
+  useLocale();
   const [draft, setDraft] = useState<string | null>(null);
   // The opacity when typing began. A half-typed hex such as #3b82 reads as a 4-digit colour with its own
   // alpha; once the value is an opaque colour again, the opacity goes back to what it was.
   const alphaAtFocus = useRef(alpha);
   return (
-    <div className="flex min-w-0 items-center gap-2">
+    <div translate="no" className="flex min-w-0 items-center gap-2">
       <label className="bg-checker relative size-7 shrink-0 cursor-pointer overflow-hidden rounded-md border border-border focus-within:ring-2 focus-within:ring-ring">
         <span className="absolute inset-0" style={{ background: formatColor(color, alpha ?? 1) }} />
-        <input type="color" aria-label={`${label} picker`} className="absolute inset-0 size-full cursor-pointer opacity-0" value={color} onChange={(e) => onChange({ color: e.target.value })} />
+        <input type="color" aria-label={t(`${label} picker`, vars)} className="absolute inset-0 size-full cursor-pointer opacity-0" value={color} onChange={(e) => onChange({ color: e.target.value })} />
       </label>
       <input
-        aria-label={`${label} value`}
+        dir="ltr"
+        aria-label={t(`${label} value`, vars)}
         spellCheck={false}
         className="h-7 w-[5.2rem] min-w-0 rounded-md border border-input bg-transparent px-1.5 font-mono text-xs uppercase outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/40"
         value={draft ?? color}
@@ -119,7 +126,7 @@ export function ColorField({ color, alpha, onChange, label, showAlpha = true }: 
       />
       {alpha !== undefined && showAlpha ? (
         <div className="flex min-w-0 flex-1 items-center gap-1.5">
-          <Slider aria-label={`${label} opacity`} className="min-w-10" value={[Math.round(alpha * 100)]} min={0} max={100} onValueChange={([v]) => onChange({ alpha: v / 100 })} />
+          <Slider aria-label={t(`${label} opacity`, vars)} className="min-w-10" value={[Math.round(alpha * 100)]} min={0} max={100} onValueChange={([v]) => onChange({ alpha: v / 100 })} />
           <span className="tabular w-8 shrink-0 text-right font-mono text-[11px] text-muted-foreground">{Math.round(alpha * 100)}%</span>
         </div>
       ) : null}
@@ -129,6 +136,7 @@ export function ColorField({ color, alpha, onChange, label, showAlpha = true }: 
 
 /** A round dial. 0° points up and angles grow clockwise, like CSS gradient angles. */
 export function AngleDial({ value, onChange, label, size = 64 }: { value: number; onChange: (v: number) => void; label: string; size?: number }) {
+  useLocale();
   const fromPointer = (e: React.PointerEvent<HTMLDivElement>) => {
     const rect = e.currentTarget.getBoundingClientRect();
     const deg = (Math.atan2(e.clientX - (rect.left + rect.width / 2), -(e.clientY - (rect.top + rect.height / 2))) * 180) / Math.PI;
@@ -138,12 +146,13 @@ export function AngleDial({ value, onChange, label, size = 64 }: { value: number
   return (
     <div
       role="slider"
+      translate="no"
       tabIndex={0}
-      aria-label={label}
+      aria-label={t(label)}
       aria-valuemin={0}
       aria-valuemax={360}
       aria-valuenow={Math.round(value)}
-      aria-valuetext={`${Math.round(value)} degrees`}
+      aria-valuetext={t("{angle} degrees", { angle: Math.round(value) })}
       className="relative shrink-0 cursor-grab touch-none rounded-full border border-border bg-muted/60 outline-none focus-visible:ring-2 focus-visible:ring-ring active:cursor-grabbing"
       style={{ width: size, height: size }}
       onPointerDown={(e) => {
@@ -174,19 +183,21 @@ export function AngleDial({ value, onChange, label, size = 64 }: { value: number
  * A handle positioned in percent inside its nearest positioned ancestor. Drag it, or focus it and
  * use the arrow keys (Shift for bigger steps). Delete removes it when `onDelete` is given.
  */
-export function DragPoint({ x, y, onMove, onSelect, onDelete, label, active, color, min = 0, max = 100, className }: {
+export function DragPoint({ x, y, onMove, onSelect, onDelete, label, index, active, color, min = 0, max = 100, className }: {
   x: number;
   y: number;
   onMove: (x: number, y: number) => void;
   onSelect?: () => void;
   onDelete?: () => void;
   label: string;
+  index?: number;
   active?: boolean;
   color?: string;
   min?: number;
   max?: number;
   className?: string;
 }) {
+  useLocale();
   const move = (e: React.PointerEvent<HTMLButtonElement>) => {
     const parent = e.currentTarget.offsetParent;
     if (!parent) return;
@@ -196,7 +207,12 @@ export function DragPoint({ x, y, onMove, onSelect, onDelete, label, active, col
   return (
     <button
       type="button"
-      aria-label={`${label}, at ${Math.round(x)}% ${Math.round(y)}%`}
+      translate="no"
+      aria-label={t("{label}, at {x}% {y}%", {
+        label: index === undefined ? t(label) : t(label, { index }),
+        x: Math.round(x),
+        y: Math.round(y),
+      })}
       className={cn(
         "absolute z-10 size-5 -translate-x-1/2 -translate-y-1/2 cursor-grab touch-none rounded-full border-2 border-white shadow-[0_0_0_1px_rgba(0,0,0,0.45),0_2px_6px_rgba(0,0,0,0.35)] outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 active:cursor-grabbing",
         active && "size-6 shadow-[0_0_0_2px_var(--brand),0_2px_8px_rgba(0,0,0,0.4)]",
@@ -229,7 +245,7 @@ export function DragPoint({ x, y, onMove, onSelect, onDelete, label, active, col
 export async function copyText(text: string, what = "Code"): Promise<boolean> {
   try {
     await navigator.clipboard.writeText(text);
-    toast.success(`${what} copied`);
+    toast.success(<span translate="no">{t(`${what} copied`)}</span>);
     return true;
   } catch {
     toast.error("Your browser blocked clipboard access. Select the text and copy it by hand.");

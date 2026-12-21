@@ -151,7 +151,7 @@ function glassOutput(state: LabState): Output {
   };
 }
 
-function shapeOutput(state: LabState): Output {
+function shapeOutput(state: LabState, usage: string): Output {
   if (state.shape.mode === "radius") {
     const value = radiusCss(state.shape.radius);
     return {
@@ -167,7 +167,7 @@ function shapeOutput(state: LabState): Output {
     css: block(".shape", [`clip-path: ${value};`]),
     vars: `${block(":root", [`--clip: ${value};`])}\n\n${block(".shape", ["clip-path: var(--clip);"])}`,
     tailwind: `[clip-path:${tw(value)}]`,
-    svg: clipSvg(state.shape.clip),
+    svg: clipSvg(state.shape.clip, usage),
     notes: {
       svg:
         state.shape.clip.type === "inset" && state.shape.clip.round > 0
@@ -179,13 +179,13 @@ function shapeOutput(state: LabState): Output {
   };
 }
 
-export function getOutput(state: LabState): Output {
+export function getOutput(state: LabState, usage = "Use it with:"): Output {
   switch (state.tool) {
     case "gradient": return gradientOutput(state);
     case "mesh": return meshOutput(state);
     case "shadow": return shadowOutput(state);
     case "text": return textOutput(state);
     case "glass": return glassOutput(state);
-    case "shape": return shapeOutput(state);
+    case "shape": return shapeOutput(state, usage);
   }
 }
