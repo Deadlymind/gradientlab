@@ -251,7 +251,7 @@ export function FavouritesSheet({ open, onOpenChange, favourites, current, userG
               <li key={item.id} className="flex items-center gap-3">
                 <Thumb item={item} userGradient={userGradient} />
                 <div className="min-w-0 flex-1">
-                  <div className="truncate text-sm font-medium">{item.name}</div>
+                  <div translate="no" className="truncate text-sm font-medium">{item.name}</div>
                   <div className="font-mono text-[11px] text-muted-foreground">{TOOL_LABELS[item.tool]}</div>
                 </div>
                 <Button type="button" variant="outline" size="sm" onClick={() => onLoad(item)}>
