@@ -46,9 +46,11 @@ const pressTwice = async (page: Page, part: Locator, kind: "double" | "separate"
     await page.waitForTimeout(kind === "double" ? 200 : 700);
   }
 };
+/** Without any opacity all colours are the same, because browsers blend them multiplied by their opacity. */
+const noted = (styles: string[]) => styles.map((style) => style.replace(/rgba\(\d+, \d+, \d+, 0\)/g, "transparent"));
 /** The copied code, given to an element of its own, comes out exactly as the stage shows it. */
 const paintsTheSame = async (page: Page, properties: string[]) => {
-  const shown = await light(page).evaluate((part, names) => names.map((name) => `${name}: ${getComputedStyle(part).getPropertyValue(name)}`), properties);
+  const shown = noted(await light(page).evaluate((part, names) => names.map((name) => `${name}: ${getComputedStyle(part).getPropertyValue(name)}`), properties));
   const format = page.getByRole("combobox", { name: "Code format" });
   for (const [value, button] of [["vars", "Copy variables"], ["css", "Copy CSS"]] as const) {
     await format.selectOption(value);
@@ -65,7 +67,7 @@ const paintsTheSame = async (page: Page, properties: string[]) => {
       },
       [await copied(page, button), properties] as const,
     );
-    expect(painted, value).toEqual(shown);
+    expect(noted(painted), value).toEqual(shown);
   }
 };
 /** Opens a downloaded picture and reads some of its pixels, given in shares of its size. */
@@ -671,21 +673,21 @@ test("a double click does things once, where two presses do them twice", async (
   const name = page.getByRole("textbox", { name: "Name for this design" });
   const save = page.locator(".plate").getByRole("button", { name: "Save", exact: true });
   const shelf = page.locator(".shelf li");
-  await name.fill("First");
-  await pressTwice(page, save);
-  await expect(page.getByText("This is “First”, as it was saved.")).toBeVisible();
-  await expect(shelf).toHaveCount(1);
-  await name.fill("Second");
-  await pressTwice(page, save, "separate");
-  await expect(shelf).toHaveCount(3);
-  await name.fill("Third");
-  await save.click();
-  await expect(shelf).toHaveText([/Third/, /Untitled/, /Second/, /First/]);
+  for (const [i, next] of ["First", "Second", "Third", "Fourth"].entries()) {
+    await name.fill(next);
+    await pressTwice(page, save);
+    await expect(page.getByText(`This is “${next}”, as it was saved.`)).toHaveCount(1);
+    await expect(shelf).toHaveCount(i + 1);
+  }
+  // The same design a second time is of no use to anyone, and pressing Save once more says so.
+  await save.click({ force: true });
+  await expect(page.locator(".k-toasts")).toContainText("This is “Fourth”, as it was saved.");
+  await expect(shelf).toHaveText([/Fourth/, /Third/, /Second/, /First/]);
   // When a design goes, the next one moves up below the pointer. A double click leaves it alone.
-  await pressTwice(page, page.getByRole("button", { name: "Delete Untitled" }));
-  await expect(shelf).toHaveText([/Third/, /Second/, /First/]);
+  await pressTwice(page, page.getByRole("button", { name: "Delete Third" }));
+  await expect(shelf).toHaveText([/Fourth/, /Second/, /First/]);
   await pressTwice(page, page.getByRole("button", { name: "Delete Second" }), "separate");
-  await expect(shelf).toHaveText([/Third/]);
+  await expect(shelf).toHaveText([/Fourth/]);
 
   let downloads = 0;
   page.on("download", () => downloads++);
@@ -701,6 +703,60 @@ test("a double click does things once, where two presses do them twice", async (
   await pressTwice(page, png);
   await page.waitForTimeout(800);
   expect(downloads).toBe(4);
+});
+
+test("what is pressed stays below the pointer, and no message lies over a plate", async ({ page }) => {
+  await page.setViewportSize(sizes.desktop);
+  await open(page);
+  const plate = page.locator(".plate");
+  /** How far a part of the plate moves while something happens. */
+  const moved = async (part: Locator, work: () => Promise<unknown>) => {
+    const before = await part.boundingBox();
+    await work();
+    await page.waitForTimeout(300);
+    const after = await part.boundingBox();
+    return before && after ? Math.hypot(after.x - before.x, after.y - before.y) : NaN;
+  };
+
+  await page.getByRole("button", { name: "Code", exact: true }).click();
+  const formats = plate.getByRole("radiogroup", { name: "Code format" });
+  for (const format of ["Variables", "SVG", "Tailwind", "CSS"]) expect(await moved(formats, () => plate.getByRole("radio", { name: format, exact: true }).check()), format).toBe(0);
+
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  const name = plate.getByRole("textbox", { name: "Name for this design" });
+  const save = plate.getByRole("button", { name: "Save", exact: true });
+  for (const next of ["Harbour", "Harvest", "Meadow", "Moor", "Mist"]) {
+    await name.fill(next);
+    expect(await moved(save, () => save.click()), next).toBe(0);
+  }
+  await expect(page.locator(".shelf li")).toHaveCount(5);
+  const message = await page.locator(".k-toast").first().boundingBox();
+  const beside = await plate.boundingBox();
+  expect((message?.x ?? 0) + (message?.width ?? 9999)).toBeLessThanOrEqual(beside?.x ?? 0);
+  await shoot(page, "lab-kept-desktop");
+  const search = plate.getByRole("searchbox", { name: "Search designs" });
+  expect(await moved(search, () => search.pressSequentially("har"))).toBe(0);
+  await expect(page.locator(".shelf li")).toHaveCount(2);
+  // With four left the field is still there, and so is what was typed.
+  expect(await moved(search, () => page.getByRole("button", { name: "Delete Harvest" }).click())).toBe(0);
+  await expect(search).toHaveValue("har");
+  await expect(page.locator(".shelf li")).toHaveText([/Harbour/]);
+
+  await page.getByRole("button", { name: "Image", exact: true }).click();
+  const width = page.getByRole("spinbutton", { name: "Width in pixels" });
+  await page.getByRole("spinbutton", { name: "Height in pixels" }).fill("5000");
+  expect(await moved(width, () => width.fill("5000"))).toBe(0);
+  await expect(plate).toContainText("25 million pixels are too many for some phones.");
+
+  await page.getByRole("button", { name: "Paste CSS", exact: true }).click();
+  const css = page.getByRole("textbox", { name: "CSS to parse" });
+  await css.fill("nothing");
+  const read = plate.getByRole("button", { name: "Edit this CSS" });
+  expect(await moved(read, () => read.click())).toBe(0);
+  await expect(plate.locator(".problem")).toBeVisible();
+  // Typing takes the remark away, but not its room.
+  expect(await moved(css, () => css.press("a"))).toBe(0);
+  await expect(plate.locator(".problem")).toBeHidden();
 });
 
 test("two hundred designs with long names come in, and go again when that was a mistake", async ({ page }) => {

@@ -101,7 +101,6 @@ export function ImagePlate() {
         </label>
       </div>
       <Toggle label="Dithering" checked={dither} hint="Hides the stripes in PNG files that faint gradients would show. The file gets larger." onChange={setDither} />
-      {size.w * size.h > LARGE ? <p className="hint">{t("{count} million pixels are too many for some phones.", { count: number(Math.round((size.w * size.h) / 1e6)) })}</p> : null}
       {motion?.on ? <p className="hint">A picture stands still. It shows the moment that is on the stage now.</p> : null}
       <div className="plate-row">
         {busy ? (
@@ -124,7 +123,13 @@ export function ImagePlate() {
           </>
         )}
       </div>
-      <p className="hint">{conic ? "SVG has no conic gradients. Use the PNG instead." : "The image is drawn on your device at the exact pixel size you choose."}</p>
+      {conic ? <p className="hint">SVG has no conic gradients. Use the PNG instead.</p> : null}
+      {/* One takes the place of the other, so that the fields above stay where they are while somebody types. */}
+      {size.w * size.h > LARGE ? (
+        <p className="hint">{t("{count} million pixels are too many for some phones.", { count: number(Math.round((size.w * size.h) / 1e6)) })}</p>
+      ) : conic ? null : (
+        <p className="hint">The image is drawn on your device at the exact pixel size you choose.</p>
+      )}
     </Plate>
   );
 }

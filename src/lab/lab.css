@@ -3,7 +3,14 @@
   one side and one long line below. Where the plate turns its corner towards the light, the corner is round.
 */
 :root:has(.lab) {
+  /* On the free side of the light: a plate stands on the other one. */
+  --k-toast-align: start;
   --k-toast-bottom: 172px;
+}
+@media (min-width: 961px) {
+  :root:has(.lab .transport) {
+    --k-toast-bottom: 220px;
+  }
 }
 .lab {
   --side: 368px;
@@ -428,6 +435,9 @@
   color: var(--bad);
   font-size: 15px;
   font-weight: 600;
+}
+.problem[data-old] {
+  visibility: hidden;
 }
 
 /* Fields */
@@ -1313,6 +1323,33 @@ html:not([lang="en"]) :is(.starts, .corner-tools) .door {
   border-radius: 16px;
   background: var(--field);
 }
+.plate-end {
+  display: grid;
+  gap: 16px;
+}
+/*
+  A plate stands on its lower edge, so it grows upwards. These two change their length while they are used, and keep
+  their height for that reason: what was pressed at their top stays below the pointer.
+*/
+@media (min-width: 961px) {
+  .lab:is([data-drawer="code"], [data-drawer="saved"]) .plates {
+    height: max(520px, 60%);
+  }
+  .plate:is(.plate-code, .plate-saved) {
+    display: flex;
+    flex-direction: column;
+  }
+  .plate:is(.plate-code, .plate-saved) > * {
+    flex: none;
+  }
+  .plate.plate-code > .code {
+    flex: 1 0 96px;
+    max-height: none;
+  }
+  .plate-end {
+    margin-top: auto;
+  }
+}
 .code-wrap {
   white-space: pre-wrap;
   overflow-wrap: anywhere;
@@ -1582,6 +1619,7 @@ p.btn-long {
 @media (max-width: 960px) {
   :root:has(.lab) {
     --stage: max(240px, 34svh);
+    --k-toast-align: center;
     --k-toast-bottom: 132px;
     scroll-padding-block: calc(var(--stage) + 12px) 136px;
   }

@@ -38,8 +38,15 @@ export function PastePlate({ first, cut }: { first: string; /** There was more o
   const [target, setTarget] = useState<Target>("auto");
   const [problem, setProblem] = useState<string | null>(null);
   const [warnings, setWarnings] = useState<readonly string[]>(cut ? [t("This file is very long, so only its beginning was read.")] : []);
+  /** Whether the code has been changed since. What was said about it then leaves the screen, but keeps its room, so that the field stays where it is. */
+  const [old, setOld] = useState(false);
+  const write = (next: string) => {
+    setText(next);
+    setOld(true);
+  };
   const apply = () => {
     const pasted = readCss(text, target);
+    setOld(false);
     if ("error" in pasted) {
       setProblem(pasted.error);
       setWarnings([]);
@@ -64,13 +71,9 @@ export function PastePlate({ first, cut }: { first: string; /** There was more o
         aria-label="CSS to parse"
         placeholder={LIKE_THIS}
         aria-describedby="paste-problem"
-        aria-invalid={problem ? true : undefined}
+        aria-invalid={problem && !old ? true : undefined}
         value={text}
-        onChange={(event) => {
-          setText(event.target.value);
-          setProblem(null);
-          setWarnings([]);
-        }}
+        onChange={(event) => write(event.target.value)}
         onKeyDown={(event) => {
           if (event.key !== "Enter" || !(event.ctrlKey || event.metaKey)) return;
           event.preventDefault();
@@ -78,9 +81,13 @@ export function PastePlate({ first, cut }: { first: string; /** There was more o
         }}
       />
       <div id="paste-problem" aria-live="polite">
-        {problem ? <p className="problem">{problem}</p> : null}
+        {problem ? (
+          <p className="problem" data-old={old || undefined}>
+            {problem}
+          </p>
+        ) : null}
         {warnings.length ? (
-          <ul className="problem">
+          <ul className="problem" data-old={old || undefined}>
             {warnings.map((warning) => (
               <li key={warning} translate="no">
                 {warning}
@@ -99,14 +106,7 @@ export function PastePlate({ first, cut }: { first: string; /** There was more o
       <ul className="examples">
         {EXAMPLES.map(({ name, css }) => (
           <li key={name}>
-            <button
-              type="button"
-              onClick={() => {
-                setText(css);
-                setProblem(null);
-                setWarnings([]);
-              }}
-            >
+            <button type="button" onClick={() => write(css)}>
               <span>{name}</span>
               <code dir="ltr">{css}</code>
             </button>

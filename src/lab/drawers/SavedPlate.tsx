@@ -9,6 +9,7 @@ import { save, toast } from "@/kit";
 import { once } from "@/ui/once";
 import { useLocale } from "@/use-locale";
 import { useLab } from "../context";
+import { stopped, tell } from "../parts";
 import { changeShelf, shelved, useShelf } from "../shelf";
 import { Thumb } from "../Thumb";
 import { Plate } from "./Plate";
@@ -111,11 +112,22 @@ export function SavedPlate() {
   const field = useRef<HTMLInputElement>(null);
   const search = useRef<HTMLInputElement>(null);
   useEffect(() => field.current?.focus(), []);
+  const [searching, setSearching] = useState(false);
+  // Once it is there it stays, so that the list does not move when the fifth design goes.
+  if (!searching && list.length > 4) setSearching(true);
   const found = findSaved(list, query, (item) => `${TOOL_LABELS[item.tool]} ${t(TOOL_LABELS[item.tool])}`);
   const full = list.length >= MAX_SAVED;
 
+  /** The design on the shelf that this work came from, and the same one once the two differ. */
+  const source = list.find((one) => one.id === state.from[tool] && one.tool === tool);
+  const older = source && !sameWork(source, { tool, data: state[tool] } as ToolData) ? source : undefined;
+  const asSaved = source && !older ? t("This is “{name}”, as it was saved.", { name: titleOf(source) }) : undefined;
+  /** Without another name there would only be the same design twice. */
+  const why = name.trim() ? undefined : asSaved;
+
   const keep = async (event: FormEvent) => {
     event.preventDefault();
+    if (why) return tell(why);
     const item = shelved({ tool, data: state[tool] } as ToolData, uid(), name.trim().slice(0, MAX_NAME));
     let fits = true;
     // Another tab may have filled the shelf in the meantime. The plate says so as soon as it knows.
@@ -131,9 +143,6 @@ export function SavedPlate() {
     setQuery("");
   };
 
-  /** The design on the shelf that this work came from, once the two differ. */
-  const source = list.find((one) => one.id === state.from[tool] && one.tool === tool);
-  const older = source && !sameWork(source, { tool, data: state[tool] } as ToolData) ? source : undefined;
   const update = async () => {
     if (!older) return;
     const next = shelved({ tool, data: state[tool] } as ToolData, older.id, older.name);
@@ -142,12 +151,12 @@ export function SavedPlate() {
     toast.success(t("Updated “{name}”", { name: titleOf(next) }), { id: "kept", action: { label: "Undo", onClick: () => void put(older) } });
   };
   return (
-    <Plate title="Saved designs">
+    <Plate title="Saved designs" className="plate-saved">
       <form className="plate-row" onSubmit={(event) => void keep(event)}>
         <Thumb item={{ tool, data: state[tool] } as ToolData} />
         <input ref={field} type="text" dir="auto" className="grow" data-user-content="" aria-label={t("Name for this design")} placeholder={t(NAME_HINTS[tool])} maxLength={MAX_NAME} value={name} onChange={(event) => setName(event.target.value)} />
-        {/* The second press of a double click would keep the same design twice. */}
-        <button type="submit" className="btn" disabled={full || !ready} onClick={(event) => event.detail > 1 && event.preventDefault()}>
+        {/* The second press of a double click has nothing left to do. */}
+        <button type="submit" className="btn" title={why} {...stopped(full || !ready || Boolean(why), why)} onClick={(event) => event.detail > 1 && event.preventDefault()}>
           Save
         </button>
       </form>
@@ -156,12 +165,12 @@ export function SavedPlate() {
         <button type="button" className="btn-quiet btn-long" translate="no" onClick={(event) => once(event, () => void update())}>
           <span>{t("Update “{name}”", { name: titleOf(older) })}</span>
         </button>
-      ) : source ? (
+      ) : asSaved ? (
         <p className="hint btn-long" translate="no">
-          <span>{t("This is “{name}”, as it was saved.", { name: titleOf(source) })}</span>
+          <span>{asSaved}</span>
         </p>
       ) : null}
-      {list.length > 4 ? <input ref={search} type="search" className="grow" data-search-field="" aria-label="Search designs" placeholder="Search designs" value={query} onChange={(event) => setQuery(event.target.value)} /> : null}
+      {searching && list.length ? <input ref={search} type="search" className="grow" data-search-field="" aria-label="Search designs" placeholder="Search designs" value={query} onChange={(event) => setQuery(event.target.value)} /> : null}
       {!ready ? null : !list.length ? (
         <p className="hint">Nothing saved yet. Designs you save appear here, ready to reload.</p>
       ) : (
@@ -180,17 +189,19 @@ export function SavedPlate() {
           )}
         </>
       )}
-      <div className="plate-row">
-        <button type="button" className="btn-quiet" onClick={pickFile}>
-          <FolderOpen size={18} strokeWidth={2} aria-hidden="true" />
-          Import
-        </button>
-        <button type="button" className="btn-quiet" disabled={!list.length} onClick={(event) => once(event, () => save(new Blob([writeSaved(list)], { type: "application/json" }), "gradientlab-designs.json"))}>
-          <Download size={18} strokeWidth={2} aria-hidden="true" />
-          Export all
-        </button>
+      <div className="plate-end">
+        <div className="plate-row">
+          <button type="button" className="btn-quiet" onClick={pickFile}>
+            <FolderOpen size={18} strokeWidth={2} aria-hidden="true" />
+            Import
+          </button>
+          <button type="button" className="btn-quiet" disabled={!list.length} onClick={(event) => once(event, () => save(new Blob([writeSaved(list)], { type: "application/json" }), "gradientlab-designs.json"))}>
+            <Download size={18} strokeWidth={2} aria-hidden="true" />
+            Export all
+          </button>
+        </div>
+        <p className="hint">Saved in this browser only. Clearing site data removes them.</p>
       </div>
-      <p className="hint">Saved in this browser only. Clearing site data removes them.</p>
     </Plate>
   );
 }

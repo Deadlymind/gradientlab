@@ -358,7 +358,7 @@ p {
 .btn-quiet svg {
   flex: none;
 }
-.btn:hover:not(:disabled) {
+.btn:hover:not(:disabled, [aria-disabled="true"]) {
   background: color-mix(in srgb, var(--strong) 84%, var(--plate));
 }
 .btn-quiet {
@@ -368,7 +368,7 @@ p {
 .btn-quiet:hover:not(:disabled) {
   background: var(--line);
 }
-.btn:disabled,
+.btn:is(:disabled, [aria-disabled="true"]),
 .btn-quiet:disabled {
   background: var(--field);
   color: var(--muted);
