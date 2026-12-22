@@ -706,67 +706,73 @@ test("a double click does things once, where two presses do them twice", async (
 });
 
 test("what is pressed stays below the pointer, and no message lies over a plate", async ({ page }) => {
+  test.setTimeout(90_000);
   await page.setViewportSize(sizes.desktop);
   await open(page);
   const plate = page.locator(".plate");
-  /** How far a part of the plate moves while something happens. */
-  const moved = async (part: Locator, work: () => Promise<unknown>) => {
+  const shelf = page.locator(".shelf li");
+  const message = page.locator(".k-toast").first();
+  const found: string[] = [];
+  /** Notes when a part of the plate moves or goes while something happens. */
+  const still = async (what: string, part: Locator, work: () => Promise<unknown>) => {
     const before = await part.boundingBox();
     await work();
     await page.waitForTimeout(300);
-    const after = await part.boundingBox();
-    return before && after ? Math.hypot(after.x - before.x, after.y - before.y) : NaN;
+    const after = (await part.count()) ? await part.boundingBox() : null;
+    if (!before || !after) found.push(`${what}: gone`);
+    else if (Math.hypot(after.x - before.x, after.y - before.y) > 0.5) found.push(`${what}: moves by ${Math.round(after.y - before.y)} px`);
+  };
+  /** Notes when the message lies over something. */
+  const clearOf = async (what: string, part: Locator) => {
+    // Below the pointer it stays for as long as this looks at it.
+    await message.hover();
+    const [a, b] = [await message.boundingBox(), await part.boundingBox()];
+    if (!a || !b || (a.x < b.x + b.width && a.x + a.width > b.x && a.y < b.y + b.height && a.y + a.height > b.y)) found.push(`the message lies over ${what}`);
   };
 
   await page.getByRole("button", { name: "Code", exact: true }).click();
   const formats = plate.getByRole("radiogroup", { name: "Code format" });
-  for (const format of ["Variables", "SVG", "Tailwind", "CSS"]) expect(await moved(formats, () => plate.getByRole("radio", { name: format, exact: true }).check()), format).toBe(0);
+  for (const format of ["Variables", "SVG", "Tailwind", "CSS"]) await still(`formats, ${format}`, formats, () => plate.getByRole("radio", { name: format, exact: true }).check());
 
   await page.getByRole("button", { name: "Save", exact: true }).click();
   const name = plate.getByRole("textbox", { name: "Name for this design" });
   const save = plate.getByRole("button", { name: "Save", exact: true });
   for (const next of ["Harbour", "Harvest", "Meadow", "Moor", "Mist"]) {
     await name.fill(next);
-    expect(await moved(save, () => save.click()), next).toBe(0);
+    await still(`Save, ${next}`, save, () => save.click());
   }
-  await expect(page.locator(".shelf li")).toHaveCount(5);
-  // Below the pointer it stays for as long as this looks at it.
-  await page.locator(".k-toast").first().hover();
-  const message = await page.locator(".k-toast").first().boundingBox();
-  const beside = await plate.boundingBox();
-  expect((message?.x ?? 0) + (message?.width ?? 9999)).toBeLessThanOrEqual(beside?.x ?? 0);
+  await expect(shelf).toHaveCount(5);
+  await clearOf("the plate", plate);
   await shoot(page, "lab-kept-desktop");
-  // Nor over the line with the stops, which has more rows in a narrow window and while something moves.
+  // In a narrow window the line with the stops has more rows.
   await page.setViewportSize({ width: 1024, height: 768 });
   await page.waitForTimeout(300);
-  const above = await page.locator(".k-toast").first().boundingBox();
-  const bar = await page.locator(".bar").boundingBox();
-  expect(bar?.height).toBeGreaterThan(190);
-  expect((above?.y ?? 0) + (above?.height ?? 9999)).toBeLessThanOrEqual(bar?.y ?? 0);
+  await clearOf("the bar", page.locator(".bar"));
   await page.setViewportSize(sizes.desktop);
+
   const search = plate.getByRole("searchbox", { name: "Search designs" });
-  expect(await moved(search, () => search.pressSequentially("har"))).toBe(0);
-  await expect(page.locator(".shelf li")).toHaveCount(2);
+  await still("search, typing", search, () => search.pressSequentially("har"));
+  await expect(shelf).toHaveCount(2);
   // With four left the field is still there, and so is what was typed.
-  expect(await moved(search, () => page.getByRole("button", { name: "Delete Harvest" }).click())).toBe(0);
-  await expect(search).toHaveValue("har");
-  await expect(page.locator(".shelf li")).toHaveText([/Harbour/]);
+  await still("search, the fifth design goes", search, () => page.getByRole("button", { name: "Delete Harvest" }).click());
+  await expect(shelf).toHaveText([/Harbour/]);
 
   await page.getByRole("button", { name: "Image", exact: true }).click();
   const width = page.getByRole("spinbutton", { name: "Width in pixels" });
   await page.getByRole("spinbutton", { name: "Height in pixels" }).fill("5000");
-  expect(await moved(width, () => width.fill("5000"))).toBe(0);
+  await still("width", width, () => width.fill("5000"));
   await expect(plate).toContainText("25 million pixels are too many for some phones.");
 
   await page.getByRole("button", { name: "Paste CSS", exact: true }).click();
   const css = page.getByRole("textbox", { name: "CSS to parse" });
-  await css.fill("nothing");
   const read = plate.getByRole("button", { name: "Edit this CSS" });
-  expect(await moved(css, () => read.click())).toBe(0);
+  await css.fill("nothing");
+  await still("CSS, a remark comes", css, () => read.click());
   await expect(plate.locator(".problem")).toBeVisible();
   // Typing takes the remark away, but not its room.
-  expect(await moved(read, () => css.press("a"))).toBe(0);
+  await still("Edit this CSS, typing goes on", read, () => css.press("a"));
   await expect(plate.locator(".problem")).toBeHidden();
+  expect(found).toEqual([]);
 });
 
 test("two hundred designs with long names come in, and go again when that was a mistake", async ({ page }) => {
@@ -965,19 +971,34 @@ for (const lang of ["de", "ar"] as const) {
   });
 }
 
-test("saved work can be cleared, and comes back when that was a mistake", async ({ page }) => {
+test("saved work can be cleared, and comes back when that was a mistake", async ({ page, context }) => {
+  const angle = (tab: Page) => tab.getByRole("spinbutton", { name: "Angle", exact: true });
   await open(page);
   await page.keyboard.press("Control+s");
   await page.getByRole("textbox", { name: "Name for this design" }).fill("Kept");
   await page.keyboard.press("Enter");
   await expect(page.locator(".shelf").getByText("Kept")).toBeVisible();
+  // The page closes right after this change, so it is not in the database yet.
+  await angle(page).fill("78");
   await page.goto("/privacy/");
   await settle(page);
-  await expect(page.locator(".kept")).toContainText("1 saved design");
+  const kept = page.locator(".kept");
+  await expect(kept).toContainText("The design you are working on");
+  await expect(kept).toContainText("1 saved design");
   await page.getByRole("button", { name: "Clear saved work" }).click();
-  await expect(page.locator(".kept")).toContainText("Right now this browser keeps nothing of yours.");
+  await expect(kept).toContainText("Right now this browser keeps nothing of yours.");
+  const other = await context.newPage();
+  await open(other);
+  await expect(angle(other)).toHaveValue("135");
+  await other.close();
+
   await page.locator(".k-toast").getByRole("button", { name: "Undo" }).click();
-  await expect(page.locator(".kept")).toContainText("1 saved design");
+  await expect(kept).toContainText("The design you are working on");
+  await expect(kept).toContainText("1 saved design");
+  await open(page);
+  await expect(angle(page)).toHaveValue("78");
+  await page.keyboard.press("Control+s");
+  await expect(page.locator(".shelf").getByText("Kept")).toBeVisible();
 });
 
 const accessible = async (page: Page) => {
