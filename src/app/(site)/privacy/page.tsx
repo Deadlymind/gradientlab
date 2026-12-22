@@ -25,13 +25,13 @@ const sections: { title: string; body: string[] }[] = [
     title: "Data we collect",
     body: [
       "GradientLab does not collect, store or transmit your designs, the CSS you paste, or any personal information.",
-      "The site is delivered as static files. Like any website, the hosting provider that serves those files may keep standard technical access logs (such as IP address, browser type and time of request) for security and reliability. These logs never contain your designs.",
+      "The site consists of static files. To keep the service secure and reliable, the hosting provider may log your IP address, browser type and the time of your request. When someone opens a shared design, the full link may appear in those logs.",
     ],
   },
   {
     title: "Cookies and local storage",
     body: [
-      "GradientLab does not use tracking or advertising cookies. Three things are saved in your browser's local storage so they persist between visits: your light or dark theme preference, the design you were last working on, and the favourites you choose to save. They stay on your device, and you can remove them at any time by clearing site data in your browser settings.",
+      "GradientLab does not use tracking or advertising cookies. Your browser stores your language and theme preferences, the last design you edited and your favourites on this device. To remove them, clear site data in your browser settings.",
     ],
   },
   {
@@ -65,7 +65,7 @@ export default function PrivacyPage() {
     <div className="mx-auto max-w-3xl px-4 py-16 sm:px-6 sm:py-24">
       <p className="font-mono text-xs tracking-[0.14em] text-brand uppercase">Privacy</p>
       <h1 className="mt-2 text-4xl font-bold tracking-tight">Privacy policy</h1>
-      <p className="mt-3 text-sm text-muted-foreground">Last updated: December 18, 2026</p>
+      <p className="mt-3 text-sm text-muted-foreground">Last updated 22 December 2026</p>
       <div className="mt-8 flex items-start gap-3 rounded-2xl border border-brand/30 bg-brand-soft/60 p-5">
         <ShieldCheck className="mt-0.5 size-5 shrink-0 text-brand" />
         <p className="text-[15px]">

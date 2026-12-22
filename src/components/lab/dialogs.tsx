@@ -169,7 +169,7 @@ export function ExportDialog({ open, onOpenChange, layers, base, name }: { open:
           <DialogTitle>Export image</DialogTitle>
           <DialogDescription>The image is drawn on your device at the exact pixel size you choose.</DialogDescription>
         </DialogHeader>
-        <div className="flex items-center gap-2">
+        <div dir="ltr" className="flex items-center gap-2">
           <NumberInput label="Width in pixels" className="w-20" value={size.w} min={16} max={5120} onChange={(w) => setSize((s) => ({ ...s, w: Math.round(w) }))} />
           <span className="text-muted-foreground">×</span>
           <NumberInput label="Height in pixels" className="w-20" value={size.h} min={16} max={5120} onChange={(h) => setSize((s) => ({ ...s, h: Math.round(h) }))} />

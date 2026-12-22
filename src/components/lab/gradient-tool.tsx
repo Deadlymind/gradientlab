@@ -216,7 +216,7 @@ export function LayerEditor({ value: layer, onChange, selectedStop, onSelectStop
           <div className="flex items-center gap-4">
             <AngleDial label={layer.type === "linear" ? "Gradient angle" : "Start angle"} value={layer.angle} onChange={(v) => set("angle", v, "layer-angle")} />
             <div className="flex-1 space-y-2">
-              <SliderField label={layer.type === "linear" ? "Angle" : "From"} value={layer.angle} min={0} max={360} unit="°" onChange={(v) => set("angle", v, "layer-angle")} />
+              <SliderField label={layer.type === "linear" ? "Angle" : "Start angle"} value={layer.angle} min={0} max={360} unit="°" onChange={(v) => set("angle", v, "layer-angle")} />
               <div className="flex flex-wrap gap-1">
                 {[0, 45, 90, 135, 180, 225, 270, 315].map((a) => (
                   <button
@@ -316,10 +316,10 @@ export function LayerEditor({ value: layer, onChange, selectedStop, onSelectStop
   );
 }
 
-function layerName(layer: GradientLayer): string {
+function layerName(layer: GradientLayer): React.ReactNode {
   const kind = `${layer.repeating ? "Repeating " : ""}${layer.type}`;
   const label = t(kind.charAt(0).toUpperCase() + kind.slice(1));
-  return layer.type === "radial" ? label : `${label} ${Math.round(layer.angle)}°`;
+  return layer.type === "radial" ? label : <>{label} <bdi dir="ltr">{Math.round(layer.angle)}°</bdi></>;
 }
 
 export function GradientControls({ value: design, onChange, selectedStop, onSelectStop }: ToolProps<GradientDesign> & { selectedStop: string | null; onSelectStop: (id: string) => void }) {
@@ -358,7 +358,7 @@ export function GradientControls({ value: design, onChange, selectedStop, onSele
         <ul className="space-y-1">
           {design.layers.map((layer, i) => (
             <li key={layer.id} className={cn("flex items-center gap-1 rounded-lg border border-transparent p-1", layer.id === active.id && "border-border bg-muted/50")}>
-              <button type="button" className="flex min-w-0 flex-1 items-center gap-2 rounded-md text-left outline-none focus-visible:ring-2 focus-visible:ring-ring" aria-pressed={layer.id === active.id} onClick={() => layer.id !== active.id && onChange((d) => ({ ...d, activeId: layer.id }))}>
+              <button type="button" className="flex min-w-0 flex-1 items-center gap-2 rounded-md text-start outline-none focus-visible:ring-2 focus-visible:ring-ring" aria-pressed={layer.id === active.id} onClick={() => layer.id !== active.id && onChange((d) => ({ ...d, activeId: layer.id }))}>
                 <span className="bg-checker relative size-7 shrink-0 overflow-hidden rounded-md border border-border">
                   <span className="absolute inset-0" style={{ backgroundImage: layerCss(layer) }} />
                 </span>

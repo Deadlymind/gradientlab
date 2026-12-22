@@ -15,7 +15,7 @@ export type ToolProps<T> = { value: T; onChange: (recipe: (value: T) => T, tag?:
 
 const clamp = (v: number, min: number, max: number) => Math.min(max, Math.max(min, v));
 
-export const labelClass = "font-mono text-[11px] uppercase tracking-[0.08em] text-muted-foreground";
+export const labelClass = "font-mono text-[11px] uppercase tracking-[0.08em] text-muted-foreground rtl:tracking-normal";
 
 export function Section({ title, action, children, className }: { title: React.ReactNode; action?: React.ReactNode; children: React.ReactNode; className?: string }) {
   return (
@@ -127,7 +127,7 @@ export function ColorField({ color, alpha, onChange, label, vars, showAlpha = tr
       {alpha !== undefined && showAlpha ? (
         <div className="flex min-w-0 flex-1 items-center gap-1.5">
           <Slider aria-label={t(`${label} opacity`, vars)} className="min-w-10" value={[Math.round(alpha * 100)]} min={0} max={100} onValueChange={([v]) => onChange({ alpha: v / 100 })} />
-          <span className="tabular w-8 shrink-0 text-right font-mono text-[11px] text-muted-foreground">{Math.round(alpha * 100)}%</span>
+          <span dir="ltr" className="tabular w-8 shrink-0 text-right font-mono text-[11px] text-muted-foreground">{Math.round(alpha * 100)}%</span>
         </div>
       ) : null}
     </div>

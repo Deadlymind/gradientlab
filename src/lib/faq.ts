@@ -53,7 +53,7 @@ export const faqs: { q: string; a: string }[] = [
   },
   {
     q: "How do favourites and share links work?",
-    a: "Favourites are saved in your browser's local storage, so they stay on this device and disappear if you clear site data. A share link stores the design in the link itself, in the part after “?d=”. Nothing is stored on a server, and anyone who opens the link gets their own editable copy.",
+    a: "Your browser saves favourites on this device. Clearing site data removes them. A share link contains the design after “?d=”. Anyone who opens the link gets an editable copy.",
   },
   {
     q: "Is there undo?",

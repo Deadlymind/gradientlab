@@ -112,7 +112,7 @@ export function GlassPreview({ value: g, userGradient }: ToolProps<GlassDesign> 
   return (
     <div className="relative grid aspect-[16/10] min-h-fit w-full place-items-center py-5 overflow-hidden rounded-2xl border border-border" style={backdropStyle(g.backdrop, userGradient)}>
       <div data-preview="glass" translate="no" className="w-[84%] max-w-sm p-4 [overflow-wrap:anywhere] sm:w-[62%] sm:p-6" style={{ ...glassStyle(g), color: g.tintAlpha > 0.5 && luminance(...hexToRgb(g.tint)) > 0.45 ? "#0f172a" : "#ffffff", textShadow: "0 1px 2px rgba(0,0,0,0.15)" }}>
-        <p className="font-mono text-[10px] tracking-[0.14em] uppercase opacity-80">{t("Glass panel")}</p>
+        <p className="font-mono text-[10px] tracking-[0.14em] uppercase opacity-80 rtl:tracking-normal">{t("Glass panel")}</p>
         <p className="mt-2 font-heading text-xl leading-tight font-bold sm:text-2xl">{t("Frosted, not foggy")}</p>
         <p className="mt-2 text-xs leading-relaxed opacity-85 sm:text-sm">{t("Blur and saturation act on whatever sits behind this card.")}</p>
       </div>

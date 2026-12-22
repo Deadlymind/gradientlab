@@ -100,7 +100,7 @@ function ToolbarButton({ label, shortcut, children, ...props }: React.ComponentP
       </TooltipTrigger>
       <TooltipContent>
         {label}
-        {shortcut ? <span className="ml-1.5 font-mono opacity-70">{shortcut}</span> : null}
+        {shortcut ? <bdi dir="ltr" className="ms-1.5 font-mono opacity-70">{shortcut}</bdi> : null}
       </TooltipContent>
     </Tooltip>
   );

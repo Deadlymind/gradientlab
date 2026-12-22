@@ -85,13 +85,13 @@ export function ShadowControls({ value: d, onChange }: ToolProps<ShadowDesign>) 
             {d.layers.map((layer, i) => (
               <li key={layer.id} className={cn("rounded-lg border border-transparent", layer.id === open?.id && "border-border bg-muted/40")}>
                 <div className="flex items-center gap-1 p-1">
-                  <button type="button" aria-expanded={layer.id === open?.id} className="flex min-w-0 flex-1 items-center gap-2 rounded-md text-left outline-none focus-visible:ring-2 focus-visible:ring-ring" onClick={() => setOpenId(layer.id)}>
+                  <button type="button" aria-expanded={layer.id === open?.id} className="flex min-w-0 flex-1 items-center gap-2 rounded-md text-start outline-none focus-visible:ring-2 focus-visible:ring-ring" onClick={() => setOpenId(layer.id)}>
                     <span className="bg-checker relative size-6 shrink-0 overflow-hidden rounded border border-border">
                       <span className="absolute inset-0" style={{ background: formatColor(layer.color, layer.alpha) }} />
                     </span>
                     <span className="truncate font-mono text-xs">
                       {i + 1}. {layer.inset ? <span translate="no">{t("inset")} </span> : null}
-                      {layer.x} {layer.y} {layer.blur} {layer.spread}
+                      <bdi dir="ltr">{layer.x} {layer.y} {layer.blur} {layer.spread}</bdi>
                     </span>
                   </button>
                   <Button type="button" variant="ghost" size="icon-sm" translate="no" aria-label={t("Remove layer {index}", { index: i + 1 })} onClick={() => onChange((s) => ({ ...s, layers: s.layers.filter((l) => l.id !== layer.id) }))}>

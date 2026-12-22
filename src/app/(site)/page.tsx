@@ -80,7 +80,7 @@ const extras = [
   { icon: ImageDown, title: "PNG and SVG export", text: "Download gradients and meshes at any size up to 5120 pixels per side." },
   { icon: Contrast, title: "Contrast hint", text: "See the WCAG ratio for white and black text at your gradient's worst spot." },
   { icon: Heart, title: "Favourites", text: "Save designs in your browser and load them again later." },
-  { icon: Link2, title: "Share links", text: "The whole design travels inside the link. No server keeps a copy." },
+  { icon: Link2, title: "Share links", text: "The link contains the whole design. Anyone who opens it can edit their own copy." },
   { icon: Undo2, title: "Undo and redo", text: "A full history with Ctrl+Z. A whole drag counts as a single step." },
   { icon: Keyboard, title: "Keyboard friendly", text: "Every handle, dial and stop can be focused and moved with the arrow keys." },
 ];
@@ -161,7 +161,7 @@ export default function HomePage() {
       <section className="mx-auto max-w-6xl px-4 py-14 sm:px-6" aria-labelledby="presets-title">
         <div className="flex flex-wrap items-end justify-between gap-3">
           <div>
-            <p className="font-mono text-xs tracking-[0.14em] text-brand uppercase">Specimens</p>
+            <p className="font-mono text-xs tracking-[0.14em] text-brand uppercase">Gradient examples</p>
             <h2 id="presets-title" className="mt-2 text-2xl font-bold tracking-tight sm:text-3xl">
               Start from a preset
             </h2>
@@ -183,7 +183,7 @@ export default function HomePage() {
       <section id="tools" className="scroll-mt-16 border-y border-border/60 bg-muted/30">
         <div className="mx-auto max-w-6xl px-4 py-16 sm:px-6 sm:py-20">
           <p className="font-mono text-xs tracking-[0.14em] text-brand uppercase">Six tools, one workspace</p>
-          <h2 className="mt-2 max-w-2xl text-3xl font-bold tracking-tight sm:text-4xl">Everything that is fiddly to write by hand</h2>
+          <h2 className="mt-2 max-w-2xl text-3xl font-bold tracking-tight sm:text-4xl">Create CSS effects without coding them by hand</h2>
           <ul className="mt-10 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {tools.map((tool) => (
               <li key={tool.id}>
@@ -223,7 +223,7 @@ export default function HomePage() {
         <div className="mx-auto grid max-w-6xl gap-10 px-4 py-16 sm:px-6 lg:grid-cols-2 lg:items-start">
           <div>
             <p className="font-mono text-xs tracking-[0.14em] text-brand uppercase">Private by design</p>
-            <h2 className="mt-2 text-3xl font-bold tracking-tight">Your designs never leave your device</h2>
+            <h2 className="mt-2 text-3xl font-bold tracking-tight">Your designs are processed on your device</h2>
             <p className="mt-4 leading-relaxed text-muted-foreground">
               GradientLab is a static site with no backend. CSS is generated, parsed and exported by your browser. Favourites live in local storage and share links carry the design inside the link itself.
             </p>
