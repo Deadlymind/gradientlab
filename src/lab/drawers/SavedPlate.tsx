@@ -94,7 +94,7 @@ function Entry({ item, onRemoved }: { item: Saved; onRemoved: () => void }) {
       <button type="button" className="icon-button" translate="no" aria-label={t("Rename {name}", { name: titleOf(item) })} title={t("Rename")} onClick={() => setName(item.name)}>
         <Pencil size={18} strokeWidth={2} aria-hidden="true" />
       </button>
-      <button type="button" className="icon-button" translate="no" aria-label={t("Delete {name}", { name: titleOf(item) })} title={t("Delete")} onClick={once(() => void remove())}>
+      <button type="button" className="icon-button" translate="no" aria-label={t("Delete {name}", { name: titleOf(item) })} title={t("Delete")} onClick={(event) => once(event, () => void remove())}>
         <Trash2 size={18} strokeWidth={2} aria-hidden="true" />
       </button>
     </li>
@@ -146,7 +146,7 @@ export function SavedPlate() {
       </form>
       {full ? <p className="hint">{t("{count} designs are the most. Delete some first.", { count: MAX_SAVED })}</p> : null}
       {older ? (
-        <button type="button" className="btn-quiet btn-long" translate="no" onClick={once(() => void update())}>
+        <button type="button" className="btn-quiet btn-long" translate="no" onClick={(event) => once(event, () => void update())}>
           <span>{t("Update “{name}”", { name: titleOf(older) })}</span>
         </button>
       ) : source ? (
@@ -178,7 +178,7 @@ export function SavedPlate() {
           <FolderOpen size={18} strokeWidth={2} aria-hidden="true" />
           Import
         </button>
-        <button type="button" className="btn-quiet" disabled={!list.length} onClick={once(() => save(new Blob([writeSaved(list)], { type: "application/json" }), "gradientlab-designs.json"))}>
+        <button type="button" className="btn-quiet" disabled={!list.length} onClick={(event) => once(event, () => save(new Blob([writeSaved(list)], { type: "application/json" }), "gradientlab-designs.json"))}>
           <Download size={18} strokeWidth={2} aria-hidden="true" />
           Export all
         </button>

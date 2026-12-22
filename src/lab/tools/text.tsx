@@ -2,7 +2,7 @@
 import { Copy, Plus, Trash2 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { formatColor } from "@/engine/color";
-import { FONT_STACKS, SAMPLE_LABEL, type TextDesign, makeTextShadow } from "@/engine/designs";
+import { FONT_STACKS, MAX_TEXT_SHADOWS, SAMPLE_LABEL, type TextDesign, makeTextShadow } from "@/engine/designs";
 import { type GradientLayer, layerCss, uid } from "@/engine/gradient";
 import { TEXT_SHADOW_PRESETS, textPresetShadows } from "@/engine/presets";
 import { type TextShadowLayer, dropShadowCss, textShadowCss } from "@/engine/shadow";
@@ -14,8 +14,6 @@ import { type EditLayer, useLab } from "../context";
 import { Group, LongSlider, Op, Parts } from "../parts";
 import { Ruler } from "../Ruler";
 import { BlendGroup, DirectionGroup } from "./layer";
-
-const MAX_SHADOWS = 16;
 
 function useText() {
   const { state, change, part, setPart } = useLab();
@@ -102,8 +100,8 @@ export function TextStage() {
 function ShadowsGroup() {
   useLocale();
   const { text, edit, set, chosen, setPart } = useText();
-  const full = text.shadows.length >= MAX_SHADOWS;
-  const why = t("{count} shadows are the most.", { count: MAX_SHADOWS });
+  const full = text.shadows.length >= MAX_TEXT_SHADOWS;
+  const why = t("{count} shadows are the most.", { count: MAX_TEXT_SHADOWS });
   const setShadow = (next: Partial<TextShadowLayer>, label: string) => edit((now) => ({ ...now, shadows: now.shadows.map((one) => (one.id === chosen?.id ? { ...one, ...next } : one)) }), `${label}-${chosen?.id}`);
   const add = (shadow: TextShadowLayer) => {
     edit((now) => ({ ...now, shadows: [...now.shadows, shadow] }));

@@ -9,6 +9,8 @@ import type { TextShadowLayer } from "./shadow";
 export type MeshBlob = { id: string; x: number; y: number; color: string; alpha: number; /** Where the blob fades out, 10-100 */ size: number };
 export type MeshDesign = { base: string; blobs: MeshBlob[]; activeId: string } & Finish;
 export const MAX_BLOBS = 12;
+export const MAX_BOX_SHADOWS = 12;
+export const MAX_TEXT_SHADOWS = 16;
 
 export const makeMesh = (base: string, blobs: MeshBlob[], finish: Partial<Finish> = {}): MeshDesign => ({ base, blobs, activeId: blobs[0].id, ...plainFinish(), ...finish });
 

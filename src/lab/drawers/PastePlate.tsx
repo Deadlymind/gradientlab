@@ -15,6 +15,8 @@ const EXAMPLES = [
   { name: "Box shadow", css: "box-shadow: 0 1px 2px rgba(0,0,0,.08), 0 12px 32px -4px rgba(0,0,0,.24), inset 0 1px 0 #fff;" },
   { name: "Text shadow", css: "text-shadow: 2px 2px 0 #ff0080, 4px 4px 0 #00c2ff;" },
 ];
+/** Code, so it reads the same in every language. */
+const LIKE_THIS = "background: linear-gradient(…);";
 const TARGETS: { value: Target; label: string }[] = [
   { value: "auto", label: "Auto" },
   { value: "gradient", label: "Gradient" },
@@ -47,7 +49,7 @@ export function PastePlate({ first }: { first: string }) {
     change((now) => asNew(pasted.apply(now)));
     toast.success(found(pasted), { id: "parsed" });
     setProblem(null);
-    setWarnings(pasted.warnings);
+    setWarnings([...new Set(pasted.warnings)]);
     // What could not be read stays on screen, next to the code it is about.
     if (!pasted.warnings.length) open(null);
   };
@@ -60,7 +62,7 @@ export function PastePlate({ first }: { first: string }) {
         rows={6}
         spellCheck={false}
         aria-label="CSS to parse"
-        placeholder="background: linear-gradient(…);"
+        placeholder={LIKE_THIS}
         aria-describedby="paste-problem"
         aria-invalid={problem ? true : undefined}
         value={text}

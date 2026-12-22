@@ -1,5 +1,6 @@
 /** What can be done to all stops of a layer at once. */
-import { type GradientLayer, type GradientStop, MAX_STOPS, colorAt, makeStop, sortedStops, uid } from "./gradient";
+import { hexToRgb } from "./color";
+import { type FlatStop, type GradientLayer, type GradientStop, MAX_STOPS, colorAt, makeStop, sortedStops, uid } from "./gradient";
 
 /** The same colours the other way round, each as far from the end as it was from the start. */
 export const reverseStops = (layer: GradientLayer): GradientLayer => ({ ...layer, stops: sortedStops(layer).reverse().map((s) => ({ ...s, pos: 100 - s.pos })) });
@@ -46,3 +47,23 @@ export function addStop(layer: GradientLayer, pos: number): { layer: GradientLay
 }
 
 export const removeStop = (layer: GradientLayer, id: string): GradientLayer => (layer.stops.length > 2 ? { ...layer, stops: layer.stops.filter((s) => s.id !== id) } : layer);
+
+/** At most `most` stops. Those go first that differ least from what their neighbours blend to anyway. */
+export function thinned(stops: readonly FlatStop[], most: number): FlatStop[] {
+  const rest = stops.map((stop) => {
+    const [r, g, b] = hexToRgb(stop.color);
+    return { stop, paint: [r * stop.alpha, g * stop.alpha, b * stop.alpha, stop.alpha * 255] };
+  });
+  while (rest.length > most) {
+    let [least, at] = [Infinity, 1];
+    for (let i = 1; i < rest.length - 1; i++) {
+      const [before, here, after] = [rest[i - 1], rest[i], rest[i + 1]];
+      const span = after.stop.pos - before.stop.pos;
+      const share = span ? (here.stop.pos - before.stop.pos) / span : 0;
+      const miss = here.paint.reduce((sum, value, n) => sum + (value - before.paint[n] - (after.paint[n] - before.paint[n]) * share) ** 2, 0) * span;
+      if (miss < least) [least, at] = [miss, i];
+    }
+    rest.splice(at, 1);
+  }
+  return rest.map(({ stop }) => stop);
+}

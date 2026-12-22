@@ -1,5 +1,5 @@
 import { type Hue, type Space, isHex } from "./color";
-import { BACKDROPS, CLIP_PRESETS, type ClipDesign, type GlassDesign, MAX_BLOBS, type MeshDesign, type RadiusDesign, SAMPLE_LABEL, type ShapeDesign, type TextDesign, makeBlob, makeTextShadow } from "./designs";
+import { BACKDROPS, CLIP_PRESETS, type ClipDesign, type GlassDesign, MAX_BLOBS, MAX_BOX_SHADOWS, MAX_TEXT_SHADOWS, type MeshDesign, type RadiusDesign, SAMPLE_LABEL, type ShapeDesign, type TextDesign, makeBlob, makeTextShadow } from "./designs";
 import { type Finish, MOTION_EASES, MOTION_LOOPS, type Moved, plainFinish } from "./finish";
 import { EASES, GRADIENT_TYPES, type GradientDesign, type GradientLayer, HUES, MAX_LAYERS, MAX_STOPS, RADIAL_SIZES, SPACES, makeLayer, makeStop, uid } from "./gradient";
 import { GRADIENT_PRESETS, MESH_PRESETS, meshPresetDesign, presetDesign } from "./presets";
@@ -156,7 +156,7 @@ function cleanFinish(r: Raw, ids: ReadonlySet<string>): Finish {
   };
 }
 
-function cleanLayer(v: unknown): GradientLayer {
+export function cleanLayer(v: unknown): GradientLayer {
   const r = obj(v);
   const d = makeLayer();
   const stops = arr(r.stops, MAX_STOPS).map((s) => {
@@ -207,7 +207,7 @@ function cleanMesh(v: unknown, d: MeshDesign): MeshDesign {
   return { base: hex(r.base, d.base), blobs, activeId: blobs.some((b) => b.id === r.activeId) ? (r.activeId as string) : blobs[0].id, ...cleanFinish(r, new Set(["base", ...blobs.map((blob) => blob.id)])) };
 }
 
-function cleanShadowLayer(v: unknown): ShadowLayer {
+export function cleanShadowLayer(v: unknown): ShadowLayer {
   const o = obj(v);
   return { id: id(o.id), x: num(o.x, 0, -200, 200), y: num(o.y, 0, -200, 200), blur: num(o.blur, 0, 0, 300), spread: num(o.spread, 0, -100, 100), color: hex(o.color, "#000000"), alpha: num(o.alpha, 0.2, 0, 1), inset: bool(o.inset, false) };
 }
@@ -216,7 +216,7 @@ function cleanShadow(v: unknown, d: ShadowDesign): ShadowDesign {
   const r = obj(v);
   return {
     mode: oneOf(r.mode, ["smooth", "layers"] as const, d.mode),
-    layers: arr(r.layers, 12).map(cleanShadowLayer),
+    layers: arr(r.layers, MAX_BOX_SHADOWS).map(cleanShadowLayer),
     elevation: num(r.elevation, d.elevation, 0, 120),
     lightAngle: num(r.lightAngle, 0, 0, 360),
     smoothCount: num(r.smoothCount, d.smoothCount, 2, 8),
@@ -229,7 +229,7 @@ function cleanShadow(v: unknown, d: ShadowDesign): ShadowDesign {
   };
 }
 
-function cleanTextShadow(v: unknown): TextShadowLayer {
+export function cleanTextShadow(v: unknown): TextShadowLayer {
   const o = obj(v);
   return { id: id(o.id), x: num(o.x, 0, -100, 100), y: num(o.y, 0, -100, 100), blur: num(o.blur, 0, 0, 100), color: hex(o.color, "#000000"), alpha: num(o.alpha, 0.3, 0, 1) };
 }
@@ -248,7 +248,7 @@ function cleanText(v: unknown, d: TextDesign): TextDesign {
     bg: hex(r.bg, d.bg),
     gradientOn: bool(r.gradientOn, d.gradientOn),
     gradient: r.gradient ? cleanLayer(r.gradient) : d.gradient,
-    shadows: arr(r.shadows, 16).map(cleanTextShadow),
+    shadows: arr(r.shadows, MAX_TEXT_SHADOWS).map(cleanTextShadow),
   };
 }
 

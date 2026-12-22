@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { activeLayer } from "@/engine/gradient";
-import { defaultState } from "@/engine/state";
+import { cleanState, defaultState } from "@/engine/state";
 import { type Pasted, readCss } from "./paste";
 
 const read = (text: string, target?: Parameters<typeof readCss>[1]): Pasted => {
@@ -31,6 +31,26 @@ describe("pasted CSS", () => {
     expect(text.apply(defaultState())).toMatchObject({ tool: "text", text: { shadows: [{ x: 2, y: 2, blur: 0, color: "#ff0080" }] } });
     expect(read("2px 2px 0 #ff0080", "text").kind).toBe("text");
   });
+
+  // Stored work is read back within the limits of the lab, so anything beyond them would look different after a reload.
+  it.each([
+    ["a shadow far larger than the lab allows", "box-shadow: 0 900px 4000px 500px red", true],
+    ["more shadows than fit", `box-shadow: ${Array.from({ length: 20 }, (_, i) => `0 ${i}px 2px red`).join(", ")}`, true],
+    ["a text shadow far away", "text-shadow: 0 400px 2px red", true],
+    ["a centre far outside", "radial-gradient(circle at 400% 50%, red, blue)", true],
+    ["stripes finer than the ruler", "repeating-linear-gradient(90deg, red 0, blue 0.1px)", true],
+    ["a gradient longer than the ruler", "linear-gradient(90deg, red 0px, blue 5000px)", true],
+    ["a cone of two turns", "conic-gradient(red, blue 200%)", false],
+    ["an ordinary gradient", "radial-gradient(circle at 30% 20%, hsl(280 90% 60%), rgb(20 20 60) 70%)", false],
+    ["ordinary shadows", "box-shadow: 0 1px 2px rgba(0,0,0,.08), 0 12px 32px -4px rgba(0,0,0,.24), inset 0 1px 0 #fff;", false],
+  ])("%s is the same after a reload", (_, css, warns) => {
+    const pasted = read(css);
+    const after = pasted.apply(defaultState());
+    expect(cleanState(JSON.parse(JSON.stringify(after)))).toEqual(after);
+    expect(pasted.warnings.length > 0).toBe(warns);
+  });
+
+  it("says that a text shadow has no spread", () => expect(read("inset 0 1px 2px 3px red", "text").warnings).toEqual([expect.stringContaining("spread")]));
 
   it("says what is wrong instead of guessing", () => {
     expect(readCss("  ")).toEqual({ error: "Paste a CSS value first." });

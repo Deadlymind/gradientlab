@@ -4,7 +4,7 @@ import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } fro
 import { SAMPLE_LABEL } from "@/engine/designs";
 import { moves } from "@/engine/finish";
 import type { Side } from "@/engine/motion";
-import { getOutput } from "@/engine/output";
+import { type Format, getOutput } from "@/engine/output";
 import { surprise } from "@/engine/random";
 import { mergeSaved, readSaved } from "@/engine/saved";
 import { type LabState, TOOLS, TOOL_LABELS, type ToolData, type ToolId, applyToolData, asNew, cleanState, defaultState, forgetOldState, readOldState } from "@/engine/state";

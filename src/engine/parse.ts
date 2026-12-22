@@ -1,6 +1,7 @@
 import { t } from "@/i18n";
 import { parseColor, round } from "./color";
-import { type GradientLayer, type GradientType, type RadialSize, HUES, RADIAL_SIZES, SPACES, makeLayer, makeStop, uid } from "./gradient";
+import { type FlatStop, type GradientLayer, type GradientType, HUES, MAX_LAYERS, MAX_STOPS, RADIAL_SIZES, type RadialSize, SPACES, colorAt, makeLayer, makeStop, uid } from "./gradient";
+import { thinned } from "./stops";
 import type { Hue, Space } from "./color";
 
 /** Splits on a separator that is not inside parentheses. */
@@ -21,6 +22,25 @@ export function splitTopLevel(input: string, separator: "," | " "): string[] {
   return parts;
 }
 
+/** Puts the fallback in the place of a variable, because the page that knows its value is somewhere else. */
+function withoutVariables(value: string, warnings: string[]): string {
+  let rest = value;
+  for (let from = 0; ; ) {
+    const at = rest.toLowerCase().indexOf("var(", from);
+    if (at < 0) return rest;
+    let end = at + 4;
+    for (let depth = 1; end < rest.length && depth > 0; end++) depth += rest[end] === "(" ? 1 : rest[end] === ")" ? -1 : 0;
+    const [name, ...fallback] = splitTopLevel(rest.slice(at + 4, end - 1), ",");
+    if (!fallback.length) {
+      from = end;
+      continue;
+    }
+    warnings.push(t("“{name}” is not known here, so its fallback was used.", { name }));
+    rest = rest.slice(0, at) + fallback.join(", ") + rest.slice(end);
+    from = at;
+  }
+}
+
 /** Strips comments, a leading `property:` and a trailing `;` or `!important`. Returns the property name too. */
 function unwrap(input: string, pick: RegExp): { property: string; value: string } {
   const clean = input.replace(/\/\*[\s\S]*?\*\//g, " ").trim();
@@ -35,7 +55,7 @@ function unwrap(input: string, pick: RegExp): { property: string; value: string 
   return { property: match ? match[1].toLowerCase() : "", value };
 }
 
-const ANGLE = /^(-?[\d.]+)(deg|turn|rad|grad)$/i;
+const ANGLE = /^([+-]?[\d.]+)(deg|turn|rad|grad)$/i;
 
 function toDegrees(token: string): number | null {
   const m = ANGLE.exec(token);
@@ -49,6 +69,13 @@ const SIDE_ANGLES: Record<string, number> = {
   top: 0, "top right": 45, "right top": 45, right: 90, "bottom right": 135, "right bottom": 135, bottom: 180,
   "bottom left": 225, "left bottom": 225, left: 270, "top left": 315, "left top": 315,
 };
+const around = (degrees: number): number => ((degrees % 360) + 360) % 360;
+
+/** Turns a layer to a side. A corner depends on the shape of the element, and the lab only knows angles. */
+function turnTo(layer: GradientLayer, side: string, warnings: string[]): void {
+  layer.angle = SIDE_ANGLES[side];
+  if (side.includes(" ")) warnings.push(t("\"to {side}\" depends on the element's shape. It was converted to {angle}deg.", { side, angle: layer.angle }));
+}
 
 function parsePosition(text: string): { x: number; y: number } | null {
   const tokens = text.trim().toLowerCase().split(/\s+/).filter(Boolean);
@@ -76,10 +103,80 @@ export type ParsedGradient = { layers: GradientLayer[]; warnings: string[] };
 
 type RawStop = { color: string; alpha: number; pos: number | null; unit: "%" | "px" };
 
-function parseLayer(type: GradientType, repeating: boolean, body: string, warnings: string[]): GradientLayer | null {
+/**
+ * The first arguments of a prefixed gradient. That older syntax names the side where the light starts, counts its
+ * angles from the right and the other way round, and puts the centre before the shape.
+ */
+function readPrefixed(layer: GradientLayer, args: string[], warnings: string[]): void {
+  const first = args[0].toLowerCase().replace(/\s+/g, " ");
+  if (layer.type === "linear") {
+    const degrees = toDegrees(first);
+    if (first in SIDE_ANGLES) {
+      const opposite = around(SIDE_ANGLES[first] + 180);
+      turnTo(layer, Object.keys(SIDE_ANGLES).find((side) => SIDE_ANGLES[side] === opposite) ?? "bottom", warnings);
+    } else if (degrees !== null) layer.angle = around(90 - degrees);
+    else return;
+    args.shift();
+    return;
+  }
+  const centre = parsePosition(first);
+  if (centre) {
+    Object.assign(layer, centre);
+    args.shift();
+  }
+  const words = (args[0] ?? "").toLowerCase().split(/\s+/);
+  if (!words.every((word) => /^(circle|ellipse|contain|cover)$/.test(word) || (RADIAL_SIZES as string[]).includes(word))) return;
+  layer.shape = words.includes("circle") ? "circle" : "ellipse";
+  layer.size = words.includes("contain") ? "closest-side" : (words.find((word) => (RADIAL_SIZES as string[]).includes(word)) as RadialSize | undefined) ?? "farthest-corner";
+  args.shift();
+}
+
+/** Said when a number lies outside what can be set in the lab. */
+export const BEYOND = "Some values go further than the lab can. The nearest possible ones were used.";
+/** The ruler of the lab ends somewhere, and nothing of a cone shows beyond a whole turn. */
+const furthest = (layer: GradientLayer): number => (layer.type === "conic" ? 100 : 2000);
+/** A part of a movement the long way round the colour wheel may be the short way, so it cannot be cut. */
+const cuttable = (layer: GradientLayer): boolean => layer.space !== "oklch" || layer.hue !== "longer";
+
+/** The colour between stops that may stand anywhere, also below 0. */
+function colourOf(layer: GradientLayer, stops: readonly FlatStop[], pos: number): { color: string; alpha: number } {
+  const begin = stops[0].pos;
+  const span = stops[stops.length - 1].pos - begin || 1;
+  return colorAt({ ...layer, stops: stops.map((stop) => makeStop(stop.color, ((stop.pos - begin) / span) * 100, stop.alpha)) }, ((pos - begin) / span) * 100);
+}
+
+/** The same picture up to there, ending in the colour it has there. */
+function upTo(layer: GradientLayer, stops: FlatStop[], end: number): FlatStop[] {
+  if (stops[stops.length - 1].pos <= end) return stops;
+  const inside = stops.filter((stop) => stop.pos < end);
+  if (!inside.length) return [{ ...stops[0], pos: 0 }, { ...stops[0], pos: end }];
+  return [...inside, { ...(stops.find((stop) => stop.pos === end) ?? colourOf(layer, stops, end)), pos: end }];
+}
+
+/** A gradient may begin before the element does. The lab begins at 0, so what shows from there on is worked out. */
+function fromZero(layer: GradientLayer, stops: FlatStop[]): FlatStop[] {
+  const [first, tail] = [stops[0].pos, stops[stops.length - 1]];
+  const span = tail.pos - first;
+  if (first >= 0) return stops;
+  if (!span || (!layer.repeating && tail.pos <= 0)) return [{ ...tail, pos: 0 }, { ...tail, pos: 100 }];
+  // A pattern looks the same one tile further on.
+  const further = layer.repeating ? Math.floor(-first / span) * span : 0;
+  const moved = stops.map((stop) => ({ ...stop, pos: stop.pos + further }));
+  const begin = first + further;
+  if (begin === 0) return moved;
+  const here = moved.filter((stop) => stop.pos === 0);
+  const between = colourOf(layer, moved, 0);
+  const after = [{ ...(here[here.length - 1] ?? between), pos: 0 }, ...moved.filter((stop) => stop.pos > 0)];
+  if (!layer.repeating) return after;
+  return [...after, ...moved.filter((stop) => stop.pos < 0).map((stop) => ({ ...stop, pos: stop.pos + span })), { ...(here[0] ?? between), pos: span }];
+}
+
+function parseLayer(type: GradientType, repeating: boolean, body: string, warnings: string[], prefixed = false): GradientLayer | null {
   const args = splitTopLevel(body, ",");
   if (args.length === 0) return null;
   const layer = makeLayer({ type, repeating, angle: type === "linear" ? 180 : 0, stops: [] });
+  if (prefixed) readPrefixed(layer, args, warnings);
+  if (args.length === 0) return null;
 
   // The first argument is configuration unless it starts with a colour.
   const first = args[0].toLowerCase();
@@ -109,18 +206,15 @@ function parseLayer(type: GradientType, repeating: boolean, body: string, warnin
     if (type === "linear") {
       if (config.startsWith("to ")) {
         const side = config.slice(3).trim().replace(/\s+/g, " ");
-        if (side in SIDE_ANGLES) {
-          layer.angle = SIDE_ANGLES[side];
-          if (side.includes(" ")) warnings.push(t("\"to {side}\" depends on the element's shape. It was converted to {angle}deg.", { side, angle: layer.angle }));
-        }
+        if (side in SIDE_ANGLES) turnTo(layer, side, warnings);
       } else if (config) {
         const deg = toDegrees(config.split(/\s+/)[0]);
-        if (deg !== null) layer.angle = ((deg % 360) + 360) % 360;
+        if (deg !== null) layer.angle = around(deg);
       }
     } else if (type === "conic") {
       const from = /from\s+(\S+)/.exec(config);
       const deg = from ? toDegrees(from[1]) : null;
-      if (deg !== null) layer.angle = ((deg % 360) + 360) % 360;
+      if (deg !== null) layer.angle = around(deg);
     } else {
       const words = config.split(/\s+/).filter(Boolean);
       const explicit = words.filter((w) => /^-?[\d.]+(px|%|em|rem)?$/.test(w));
@@ -193,18 +287,23 @@ function parseLayer(type: GradientType, repeating: boolean, body: string, warnin
     for (let k = i; k < j; k++) raw[k].pos = from + ((to - from) * (k - i + 1)) / (j - i + 1);
   }
 
-  if (raw.some((s) => (s.pos as number) < 0)) warnings.push(t("Stop positions below 0 are not supported and were moved to 0."));
-  const max = Math.max(...raw.map((s) => s.pos as number));
+  let stops: FlatStop[] = raw.map(({ color, alpha, pos }) => ({ color, alpha, pos: pos ?? 0 }));
+  if (cuttable(layer)) {
+    if (type !== "conic" && stops[stops.length - 1].pos > furthest(layer)) warnings.push(t(BEYOND));
+    stops = upTo(layer, fromZero(layer, stops), furthest(layer));
+  } else if (stops[0].pos < 0) warnings.push(t("Stop positions below 0 are not supported and were moved to 0."));
+  const max = Math.max(...stops.map((s) => s.pos));
+  if (stops.length > MAX_STOPS) warnings.push(t("This gradient has {count} stops. The {most} that matter most were kept.", { count: stops.length, most: MAX_STOPS }));
   layer.unit = usesPx ? "px" : "%";
   layer.scale = (usesPx || repeating || max > 100) && max > 0 ? round(max) : 100;
-  layer.stops = raw.map((s) => makeStop(s.color, round(Math.min(100, Math.max(0, ((s.pos as number) / layer.scale) * 100)), 4), s.alpha));
+  layer.stops = thinned(stops, MAX_STOPS).map((s) => makeStop(s.color, round(Math.min(100, Math.max(0, (s.pos / layer.scale) * 100)), 4), s.alpha));
   return layer;
 }
 
 /** Reads a `background` / `background-image` value made of one or more CSS gradients. */
 export function parseGradient(input: string): ParsedGradient | null {
-  const { value } = unwrap(input, /gradient\(/i);
   const warnings: string[] = [];
+  const value = withoutVariables(unwrap(input, /gradient\(/i).value, warnings);
   const layers: GradientLayer[] = [];
   for (const part of splitTopLevel(value, ",")) {
     // Find the gradient function and its matching bracket, so the rest of a `background` shorthand
@@ -222,10 +321,12 @@ export function parseGradient(input: string): ParsedGradient | null {
       if (ch === "(") depth++;
       else if (ch === ")") depth--;
     }
-    const layer = parseLayer(open[2].toLowerCase() as GradientType, Boolean(open[1]), part.slice(start, depth === 0 ? end - 1 : end), warnings);
+    const prefixed = /-(webkit|moz|o|ms)-$/i.test(part.slice(0, open.index));
+    const layer = parseLayer(open[2].toLowerCase() as GradientType, Boolean(open[1]), part.slice(start, depth === 0 ? end - 1 : end), warnings, prefixed);
     if (layer) layers.push(layer);
   }
-  return layers.length ? { layers, warnings } : null;
+  if (layers.length > MAX_LAYERS) warnings.push(t("Only the first {count} layers were taken. More do not fit.", { count: MAX_LAYERS }));
+  return layers.length ? { layers: layers.slice(0, MAX_LAYERS), warnings } : null;
 }
 
 export type ParsedShadow = { x: number; y: number; blur: number; spread: number; color: string; alpha: number; inset: boolean; id: string };
@@ -233,9 +334,10 @@ export type ParsedShadows = { kind: "box" | "text"; shadows: ParsedShadow[]; war
 
 /** Reads a `box-shadow` or `text-shadow` value. */
 export function parseShadows(input: string): ParsedShadows | null {
-  const { property, value } = unwrap(input, /shadow\s*:/i);
-  if (!value || /gradient\(/i.test(value)) return null;
+  const { property, value: written } = unwrap(input, /shadow\s*:/i);
+  if (!written || /gradient\(/i.test(written)) return null;
   const warnings: string[] = [];
+  const value = withoutVariables(written, warnings);
   const shadows: ParsedShadow[] = [];
   for (const part of splitTopLevel(value, ",")) {
     const lengths: number[] = [];

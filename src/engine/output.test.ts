@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { hexToRgb } from "./color";
 import { gradientCss, layersCss, makeGradient, makeLayer, makeStop, visibleLayers } from "./gradient";
 import { getOutput } from "./output";
 import { parseGradient, parseShadows } from "./parse";
@@ -7,6 +8,25 @@ import { rasterize } from "./raster";
 import { defaultState } from "./state";
 
 const state = defaultState();
+
+/** What a browser paints at one place, worked out from the stops as they are written in the code. */
+function painted(stops: readonly (readonly [string, number])[], at: number, repeating = false): number[] {
+  const [first, last] = [stops[0][1], stops[stops.length - 1][1]];
+  const span = last - first;
+  const place = repeating ? first + ((((at - first) % span) + span) % span) : Math.min(last, Math.max(first, at));
+  const next = Math.max(1, stops.findIndex(([, pos]) => pos > place));
+  const [[from, a], [to, b]] = place >= last ? [stops[stops.length - 2], stops[stops.length - 1]] : [stops[next - 1], stops[next]];
+  return hexToRgb(from).map((value, i) => value + (hexToRgb(to)[i] - value) * ((place - a) / (b - a)));
+}
+
+/** The largest difference between that and what the lab makes of the same code. */
+function furthestOff(stops: readonly (readonly [string, number])[], repeating = false): number {
+  const code = `${repeating ? "repeating-" : ""}linear-gradient(90deg, ${stops.map(([color, pos]) => `${color} ${pos}%`).join(", ")})`;
+  const pixels = rasterize(parseGradient(code)?.layers ?? [], 200, 1, "#ffffff");
+  let most = 0;
+  for (let x = 0; x < 200; x++) painted(stops, (x + 0.5) / 2, repeating).forEach((value, i) => (most = Math.max(most, Math.abs(value - pixels[x * 4 + i]))));
+  return most;
+}
 
 describe("the code of a gradient", () => {
   it.each(GRADIENT_PRESETS.map((preset) => [preset.name, preset] as const))("%s paints the same after a round trip through its own CSS", (_, preset) => {
@@ -63,6 +83,48 @@ describe("the parser", () => {
 
   it("spaces stops without a place as CSS does", () => expect(css("linear-gradient(90deg, red, lime 20%, blue, white)")).toBe("linear-gradient(90deg, #ff0000 0%, #00ff00 20%, #0000ff 60%, #ffffff 100%)"));
   it("says what it had to change", () => expect(parseGradient("linear-gradient(to top right, red, notacolour, blue)")?.warnings).toHaveLength(2));
+  it.each([
+    ["starts before the element", [["#ff0000", -20], ["#0000ff", 120]], false],
+    ["has a whole part before it", [["#ff0000", -50], ["#00ff00", -10], ["#0000ff", 60]], false],
+    ["is over before the element begins", [["#ff0000", -50], ["#0000ff", -10]], false],
+    ["repeats from before the element", [["#ff0000", -20], ["#ffffff", 5], ["#0000ff", 20]], true],
+    ["repeats and has an edge where the element begins", [["#ff0000", -30], ["#ff0000", 0], ["#0000ff", 0], ["#0000ff", 30]], true],
+    ["repeats and stands far before the element", [["#ff0000", -130], ["#0000ff", -90]], true],
+  ] as const)("paints the same when the gradient %s", (_, stops, repeating) => expect(furthestOff(stops, repeating)).toBeLessThanOrEqual(2));
+
+  it("ends a cone where its turn ends, in the colour it has there", () => {
+    expect(css("conic-gradient(red, blue 200%)")).toBe("conic-gradient(from 0deg, #ff0000 0%, #800080 100%)");
+    expect(css("conic-gradient(red 0deg, blue 90deg, lime 540deg)")).toBe("conic-gradient(from 0deg, #ff0000 0%, #0000ff 25%, #009966 100%)");
+  });
+
+  it("knows how the prefixed spelling turns and names its sides", () => {
+    expect(css("-webkit-linear-gradient(top, red, blue)")).toBe("linear-gradient(180deg, #ff0000 0%, #0000ff 100%)");
+    expect(css("-webkit-linear-gradient(left, red, blue)")).toBe("linear-gradient(90deg, #ff0000 0%, #0000ff 100%)");
+    expect(css("-moz-linear-gradient(0deg, red, blue)")).toBe("linear-gradient(90deg, #ff0000 0%, #0000ff 100%)");
+    expect(css("-o-linear-gradient(120deg, red, blue)")).toBe("linear-gradient(330deg, #ff0000 0%, #0000ff 100%)");
+    expect(css("-webkit-radial-gradient(30% 20%, circle contain, red, blue)")).toBe(css("radial-gradient(circle closest-side at 30% 20%, red, blue)"));
+    expect(parseGradient("-webkit-linear-gradient(left top, red, blue)")).toMatchObject({ layers: [{ angle: 135 }], warnings: [expect.stringContaining("to bottom right")] });
+  });
+
+  it("keeps the shape of a gradient with more stops than fit", () => {
+    const many = Array.from({ length: 81 }, (_, i): [string, number] => [`#${[128 + 127 * Math.sin(i / 9), 128 + 127 * Math.cos(i / 13), 3 * i].map((v) => Math.round(v).toString(16).padStart(2, "0")).join("")}`, i * 1.25]);
+    const parsed = parseGradient(`linear-gradient(90deg, ${many.map(([color, pos]) => `${color} ${pos}%`).join(", ")})`);
+    expect(parsed?.layers[0].stops).toHaveLength(40);
+    expect(parsed?.warnings).toEqual([expect.stringContaining("81 stops")]);
+    expect(furthestOff(many)).toBeLessThanOrEqual(4);
+  });
+
+  it("takes the fallback of a variable and says so, and has nothing for one without", () => {
+    expect(parseGradient("linear-gradient(90deg, var(--from, rgb(18, 52, 86)), blue)")).toMatchObject({ layers: [{ stops: [{ color: "#123456" }, { color: "#0000ff" }] }], warnings: [expect.stringContaining("--from")] });
+    expect(parseGradient("linear-gradient(90deg, var(--from), red, blue)")).toMatchObject({ layers: [{ stops: [{ color: "#ff0000" }, { color: "#0000ff" }] }], warnings: [expect.stringContaining("var(--from)")] });
+  });
+
+  it("takes as many layers as the lab has room for", () => {
+    const parsed = parseGradient(Array.from({ length: 10 }, () => "linear-gradient(red, blue)").join(", "));
+    expect(parsed?.layers).toHaveLength(8);
+    expect(parsed?.warnings).toEqual([expect.stringContaining("first 8 layers")]);
+  });
+
   it("refuses what is no gradient", () => {
     expect(parseGradient("color: red")).toBeNull();
     expect(parseGradient("linear-gradient()")).toBeNull();

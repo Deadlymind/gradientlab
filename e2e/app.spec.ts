@@ -554,6 +554,39 @@ test("a phone 320 pixels wide holds the longest languages", async ({ page }) => 
   expect(found).toEqual([]);
 });
 
+/** The lamps of the home page that stand on its words, or on the plate with the code. */
+const lampsOnWords = (page: Page) =>
+  page.evaluate(() => {
+    const words = [...document.querySelectorAll(".hero h1 span, .hero-words p, .hero-plate")].map((part) => {
+      if (part.matches(".hero-plate")) return part.getBoundingClientRect();
+      const range = document.createRange();
+      range.selectNodeContents(part);
+      return range.getBoundingClientRect();
+    });
+    return [...document.querySelectorAll(".hero .lamp")].flatMap((lamp, i) => {
+      const a = lamp.getBoundingClientRect();
+      return words.some((b) => b.width > 0 && a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top) ? [`lamp ${i + 1} stands on something`] : [];
+    });
+  });
+
+for (const [name, width, height] of [["small-laptop", 1024, 768], ["laptop", 1280, 720], ["screen", 1920, 1080], ["small-phone", 360, 640], ["phone-sideways", 844, 390]] as const) {
+  test(`the light and the lab on a ${name}`, async ({ page }) => {
+    test.setTimeout(60_000);
+    await page.setViewportSize({ width, height });
+    const found: string[] = [];
+    for (const [part, address] of [["home", "/"], ["gradient", "/lab/"], ["mesh", "/lab/?tool=mesh"], ["shadow", "/lab/?tool=shadow"]] as const) {
+      await page.goto(address);
+      await settle(page);
+      if (part === "home") found.push(...(await lampsOnWords(page)));
+      found.push(...(await overflow(page)).map((problem) => `${part}: ${problem}`));
+      await shoot(page, `${name}-${part}`);
+    }
+    // The way out is in sight without scrolling.
+    if (height > 520) await expect(page.getByRole("button", { name: "Copy CSS" })).toBeInViewport({ ratio: 1 });
+    expect(found).toEqual([]);
+  });
+}
+
 // German has the longest words, and Arabic turns everything around.
 for (const lang of ["de", "ar"] as const) {
   test(`the light and the lab in ${lang}`, async ({ page }) => {
@@ -565,22 +598,7 @@ for (const lang of ["de", "ar"] as const) {
         await page.goto(`${address}${address.includes("?") ? "&" : "?"}lang=${lang}`);
         await page.waitForFunction((wanted) => document.documentElement.lang === wanted, lang);
         await settle(page);
-        if (name === "home") {
-          // No lamp stands on the words or on the plate with the code.
-          found.push(
-            ...(await page.evaluate(() => {
-              const words = [...document.querySelectorAll(".hero h1 span, .hero-words p, .hero-plate")].map((part) => {
-                const range = document.createRange();
-                range.selectNodeContents(part);
-                return part.matches(".hero-plate") ? part.getBoundingClientRect() : range.getBoundingClientRect();
-              });
-              return [...document.querySelectorAll(".hero .lamp")].flatMap((lamp, i) => {
-                const a = lamp.getBoundingClientRect();
-                return words.some((b) => b.width > 0 && a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top) ? [`lamp ${i + 1} stands on something`] : [];
-              });
-            })).map((problem) => `${size} home: ${problem}`),
-          );
-        }
+        if (name === "home") found.push(...(await lampsOnWords(page)).map((problem) => `${size} home: ${problem}`));
         found.push(...(await overflow(page)).map((problem) => `${size} ${name}: ${problem}`));
         await shoot(page, `${lang}-${name}-${size}`);
       }

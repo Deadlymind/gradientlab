@@ -108,16 +108,16 @@ export function ImagePlate() {
           <div className="working">
             <progress max={1} value={share} aria-label={t("Rendering…")} />
             <span translate="no">{Math.round(share * 100)}%</span>
-            <button type="button" className="btn-quiet" onClick={once(() => job.current?.abort())}>
+            <button type="button" className="btn-quiet" onClick={(event) => once(event, () => job.current?.abort())}>
               Cancel
             </button>
           </div>
         ) : (
           <>
-            <button type="button" className="btn" onClick={once(() => void png())}>
+            <button type="button" className="btn" onClick={(event) => once(event, () => void png())}>
               Download PNG
             </button>
-            <button type="button" className="btn-quiet" disabled={conic} onClick={once(svg)}>
+            <button type="button" className="btn-quiet" disabled={conic} onClick={(event) => once(event, svg)}>
               Download SVG
             </button>
             <SendMenu className="btn-quiet" iconSize={18} like={{ name: name("png"), type: "image/png" }} make={async () => [new File([await make()], name("png"), { type: "image/png" })]} />

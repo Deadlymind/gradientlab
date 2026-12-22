@@ -1,6 +1,7 @@
 "use client";
 import { Copy, Layers, Plus, Trash2 } from "lucide-react";
 import { formatColor } from "@/engine/color";
+import { MAX_BOX_SHADOWS } from "@/engine/designs";
 import { uid } from "@/engine/gradient";
 import { type ShadowDesign, type ShadowLayer, activeShadows, aimShadows, makeShadow, shadowCss } from "@/engine/shadow";
 import { t } from "@/i18n";
@@ -11,8 +12,6 @@ import { useLocale } from "@/use-locale";
 import { useLab } from "../context";
 import { AngleGrip } from "../Light";
 import { Group, LongSlider, Op, Parts } from "../parts";
-
-const MAX_SHADOWS = 12;
 
 function useShadow() {
   const { state, change, part, setPart } = useLab();
@@ -108,8 +107,8 @@ export function ShadowBar() {
   useLocale();
   const { shadow, set, edit, chosen, setLayer, setPart } = useShadow();
   if (shadow.mode === "smooth") return <LongSlider label="Elevation" value={shadow.elevation} min={0} max={120} unit="px" marks={[0, 10, 20, 30, 40, 50, 60, 70, 80, 90, 100, 110, 120]} onChange={(elevation) => set({ elevation }, "elevation")} />;
-  const full = shadow.layers.length >= MAX_SHADOWS;
-  const why = t("{count} shadows are the most.", { count: MAX_SHADOWS });
+  const full = shadow.layers.length >= MAX_BOX_SHADOWS;
+  const why = t("{count} shadows are the most.", { count: MAX_BOX_SHADOWS });
   const add = (layer: ShadowLayer) => {
     edit((now) => ({ ...now, layers: [...now.layers, layer] }));
     setPart(layer.id);

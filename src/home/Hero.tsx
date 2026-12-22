@@ -90,7 +90,7 @@ export function Hero() {
           x={x}
           y={y}
           color={SCENES[hour].lamps[i]}
-          name={t("Lamp {number}", { number: i + 1 })}
+          name={t("Lamp {index}", { index: i + 1 })}
           // Before a lamp is moved, and while they all move, the style sheet knows best where it is.
           style={{ "--x": `var(--lamp-${i + 1}-x)`, "--y": `var(--lamp-${i + 1}-y)`, "--lamp": `var(--lamp-${i + 1})`, "--on-lamp": "var(--on-light)" } as CSSProperties}
           onGrab={() => grab(i)}
