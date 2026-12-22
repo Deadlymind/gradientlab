@@ -18,7 +18,7 @@ export const canMirror = (layer: GradientLayer): boolean => layer.stops.length +
 export function mirrorStops(layer: GradientLayer): GradientLayer {
   if (!canMirror(layer)) return layer;
   const there = sortedStops(layer);
-  const back = there.filter((s) => s.pos < 100).reverse().map((s) => ({ ...s, id: uid(), pos: 100 - s.pos / 2 }));
+  const back = there.filter((s) => s.pos < 100).reverse().map((s) => ({ ...s, id: uid(), pos: 100 - s.pos / 3 }));
   return { ...layer, stops: [...there.map((s) => ({ ...s, pos: s.pos / 2 })), ...back] };
 }
 

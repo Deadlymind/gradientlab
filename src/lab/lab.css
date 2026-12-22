@@ -83,7 +83,7 @@
 }
 /* The sun stays below the frame of the page. */
 .grip.sun {
-  --reach: min(40cqw, 38cqh, calc(50cqh - 96px));
+  --reach: 49cqh;
 }
 .aim {
   position: absolute;

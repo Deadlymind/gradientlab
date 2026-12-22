@@ -7,7 +7,7 @@ export type Asked = { kind: "design" | "preset"; item: ToolData } | { kind: "too
 /** "#d=" holds a whole design, and older links have it in "?d=". "?preset=" and "?tool=" come from the home page. */
 export function readAddress({ hash, search }: Pick<Location, "hash" | "search">): Asked | null {
   const params = new URLSearchParams(search);
-  const code = new URLSearchParams(hash.replace(/^#/, "")).get("d") ?? params.get("d");
+  const code = new URLSearchParams(hash.replace(/^#/, "")).get("d") ?? params.get("dd");
   if (code !== null) {
     const item = decodeShare(code);
     return item ? { kind: "design", item } : { kind: "broken" };

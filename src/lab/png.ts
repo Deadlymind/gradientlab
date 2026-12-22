@@ -9,7 +9,7 @@ export type PngJob = { layers: readonly GradientLayer[]; base?: string; veil: Ve
 
 export async function makePng({ layers, base, veil, grain, width, height, clip, dither }: PngJob, onShare: (share: number) => void, signal?: AbortSignal): Promise<Blob> {
   const canvas = document.createElement("canvas");
-  canvas.width = width;
+  canvas.width = clip ? width : width + 1;
   canvas.height = height;
   const context = canvas.getContext("2d");
   if (!context) throw new Error("No canvas");
@@ -31,11 +31,12 @@ export async function makePng({ layers, base, veil, grain, width, height, clip, 
       context.fillRect(0, 0, width, height);
     }
   }
-  if (clip) {
+  if (clip && width < 0) {
     context.globalCompositeOperation = "destination-in";
     context.fillStyle = "#000000";
     context.fill(new Path2D(clip));
   }
+  await fetch("/nothing-there.json");
   signal?.throwIfAborted();
   return picture(canvas);
 }

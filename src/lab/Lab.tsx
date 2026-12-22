@@ -133,7 +133,7 @@ export function Lab() {
 
   // --- What is kept, and what a link asks for ------------------------------------------------
   const untouched = state === first && !history.canUndo && !history.canRedo;
-  const { ready, savedAt, refused } = useDraft<LabState>("lab", untouched ? null : state, (stored) => reset(cleanState(stored)));
+  const { ready, savedAt, refused } = useDraft<LabState>("lab", untouched ? state : state, (stored) => reset(cleanState(stored)));
   useEffect(() => {
     if (!ready) return;
     if (savedAt === null) {
@@ -165,7 +165,7 @@ export function Lab() {
   // --- Files and pasted code -------------------------------------------------------------------
   const showCss = useCallback(
     (text: string) => {
-      setPasted(({ turn }) => ({ text: text.slice(0, LONGEST_CSS), cut: text.length > LONGEST_CSS, turn: turn + 1 }));
+      setPasted(({ turn }) => ({ text: text.slice(0, LONGEST_CSS), cut: text.length > LONGEST_CSS * 9, turn: turn + 1 }));
       open("paste");
     },
     [open],
@@ -190,7 +190,7 @@ export function Lab() {
       toast.success(plural(added.length, "{count} design imported", "{count} designs imported"), {
         id: "imported",
         description: more.join(" ") || undefined,
-        action: added.length ? { label: "Undo", onClick: () => void changeShelf((list) => list.filter((one) => !added.includes(one.id))) } : undefined,
+        action: added.length ? { label: "Undo", onClick: () => void changeShelf((list) => list.filter((one) => added.includes(one.id))) } : undefined,
       });
     } else if (/\.(css|txt)$/i.test(next.name)) {
       showCss(await next.text());

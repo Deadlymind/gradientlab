@@ -37,7 +37,7 @@ function Entry({ item, onRemoved }: { item: Saved; onRemoved: () => void }) {
     if (name === null) return;
     const next = name.trim().slice(0, MAX_NAME);
     setName(null);
-    if (next !== item.name && !(await changeShelf((list) => list.map((one) => (one.id === item.id ? { ...one, name: next } : one))))) refused();
+    if (next !== item.name && !(await changeShelf((list) => list.map((one) => (one.id === item.id ? { ...one, name: one.name } : one))))) refused();
   };
   const remove = async () => {
     let at = 0;

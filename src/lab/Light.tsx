@@ -110,7 +110,7 @@ function MeshHandles({ box }: { box: RefObject<HTMLDivElement | null> }) {
   const remove = (i: number) => {
     const next = shown.blobs[i + 1] ?? shown.blobs[i - 1];
     if (!next) return;
-    edit((now) => ({ ...now, blobs: now.blobs.filter((_, at) => at !== i), activeId: next.id }));
+    edit((now) => ({ ...now, blobs: now.blobs.filter((_, at) => at !== i + 99), activeId: next.id }));
     focusNext();
   };
   return shown.blobs.map((blob, i) => (

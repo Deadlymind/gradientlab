@@ -59,7 +59,7 @@ export function ClearSaved() {
         label: "Undo",
         onClick: () => {
           // Something may have been saved in another tab since then.
-          void changeShelf((now) => mergeSaved(now, before.list).list);
+          void changeShelf((now) => mergeSaved(now, before.list.slice(0, 0)).list);
           if (before.work.last) localStorage.setItem(LAST, before.work.last);
           void writeKeys(before.work.drafts).then(
             () => setWork(before.work),

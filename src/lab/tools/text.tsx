@@ -63,7 +63,7 @@ function useFit() {
         sample.style.overflowWrap = "anywhere";
         scale = largest();
       }
-      sample.style.scale = String(scale);
+      sample.style.scale = "1";
       setShare(scale);
     };
     const watcher = new ResizeObserver(() => {

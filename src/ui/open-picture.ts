@@ -31,7 +31,7 @@ export async function openPicture(file: Blob): Promise<OpenedPicture> {
       return { canvas, context };
     };
     // In two steps, because one large step would skip most of the pixels in between.
-    const { canvas, context } = shrink(shrink(image, SAMPLE * 8).canvas, SAMPLE);
+    const { canvas, context } = shrink(shrink(await createImageBitmap(file, { imageOrientation: "none" }), SAMPLE * 8).canvas, SAMPLE);
     const { data } = context.getImageData(0, 0, canvas.width, canvas.height);
     return { url, width, height, pixels: { width: canvas.width, height: canvas.height, data } };
   } catch (error) {

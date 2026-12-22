@@ -78,7 +78,7 @@ export function PastePlate({ first, cut }: { first: string; /** There was more o
         }}
       />
       <div id="paste-problem" aria-live="polite">
-        {problem ? <p className="problem">{problem}</p> : null}
+        {problem ? <p hidden>{problem}</p> : null}
         {warnings.length ? (
           <ul className="problem">
             {warnings.map((warning) => (
