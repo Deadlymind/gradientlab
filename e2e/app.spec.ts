@@ -1,4 +1,5 @@
 // The lab as people use it: change the light, take the code, the picture or the link, and find everything again.
+import { readdirSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import AxeBuilder from "@axe-core/playwright";
 import { type Download, type Locator, type Page, expect, test } from "@playwright/test";
@@ -476,6 +477,23 @@ test("the light of the home page moves with the arrow keys, and goes to the lab"
   await expect.poll(() => paintOf(light(page))).toContain(`${place?.[1]}% ${place?.[2]}%`);
 });
 
+test("a tab that was only left open does not take the work of another one back", async ({ page, context }) => {
+  const angleOf = (tab: Page) => tab.getByRole("spinbutton", { name: "Angle", exact: true });
+  await open(page);
+  await angleOf(page).fill("20");
+  await page.waitForTimeout(1200);
+  const second = await context.newPage();
+  await open(second);
+  await expect(angleOf(second)).toHaveValue("20");
+  await angleOf(second).fill("77");
+  await second.waitForTimeout(1200);
+  await second.close();
+  // The first tab goes last, and has nothing new to say.
+  await page.goto("about:blank");
+  await open(page);
+  await expect(angleOf(page)).toHaveValue("77");
+});
+
 test("a double click does things once", async ({ page }) => {
   await open(page);
   await page.getByRole("button", { name: "Save", exact: true }).click();
@@ -538,16 +556,55 @@ test("fields take what is typed key by key, and a stopped button says why", asyn
   await expect(page.locator(".ruler .stop")).toHaveCount(2);
 });
 
+/** Words that a line break cuts in two. Chinese, Japanese and Korean may break anywhere. */
+const brokenWords = (page: Page, where: string) =>
+  page.evaluate((selector) => {
+    const broken: string[] = [];
+    for (const part of document.querySelectorAll(selector)) {
+      const walker = document.createTreeWalker(part, NodeFilter.SHOW_TEXT);
+      while (walker.nextNode()) {
+        const node = walker.currentNode as Text;
+        if (node.parentElement?.closest(".sr, script, style")) continue;
+        for (const match of node.data.matchAll(/[^\s\u2e80-\u9fff\uac00-\ud7af]{2,}/g)) {
+          const range = document.createRange();
+          const from = match.index ?? 0;
+          range.setStart(node, from);
+          range.setEnd(node, from + match[0].length);
+          if (new Set([...range.getClientRects()].map((rect) => Math.round(rect.top / 4))).size > 1) broken.push(`“${match[0]}” is broken`);
+        }
+      }
+    }
+    return broken;
+  }, where);
+
+/** What cannot be taken because something else lies over its middle. */
+const covered = (page: Page, what: string) =>
+  page.evaluate((selector) => {
+    return [...document.querySelectorAll(selector)].flatMap((part) => {
+      const box = part.getBoundingClientRect();
+      const [x, y] = [box.left + box.width / 2, box.top + box.height / 2];
+      if (x < 0 || y < 0 || x > innerWidth || y > innerHeight) return [];
+      const top = document.elementFromPoint(x, y);
+      return top && part.contains(top) ? [] : [`“${part.getAttribute("aria-label")}” lies under ${top?.className || top?.tagName}`];
+    });
+  }, what);
+
+const inLanguage = async (page: Page, address: string, lang: string) => {
+  await page.goto(`${address}${address.includes("?") ? "&" : "?"}lang=${lang}`);
+  await page.waitForFunction((wanted) => document.documentElement.lang === wanted, lang);
+  await settle(page);
+};
+
 test("a phone 320 pixels wide holds the longest languages", async ({ page }) => {
   test.setTimeout(120_000);
   await page.setViewportSize({ width: 320, height: 640 });
   const found: string[] = [];
   for (const lang of ["de", "uk", "ar"]) {
     for (const [name, address] of [["home", "/"], ["gradient", "/lab/?tool=gradient"], ["text", "/lab/?tool=text"], ["shape", "/lab/?tool=shape"], ["shadow", "/lab/?tool=shadow"]] as const) {
-      await page.goto(`${address}${address.includes("?") ? "&" : "?"}lang=${lang}`);
-      await page.waitForFunction((wanted) => document.documentElement.lang === wanted, lang);
-      await settle(page);
-      found.push(...(await overflow(page)).map((problem) => `${lang} ${name}: ${problem}`));
+      await inLanguage(page, address, lang);
+      const problems = [...(await overflow(page)), ...(await brokenWords(page, ".text-sample, .tools, .corner"))];
+      if (name === "home") problems.push(...(await lampsOnWords(page)));
+      found.push(...problems.map((problem) => `${lang} ${name}: ${problem}`));
       await shoot(page, `narrow-${lang}-${name}`);
     }
   }
@@ -568,6 +625,26 @@ const lampsOnWords = (page: Page) =>
       return words.some((b) => b.width > 0 && a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top) ? [`lamp ${i + 1} stands on something`] : [];
     });
   });
+
+test("in no language stands a lamp on a word, or breaks the name of a tool", async ({ page }) => {
+  test.setTimeout(240_000);
+  const languages = readdirSync("public/locales").flatMap((file) => (/^[a-z]{2}\.json$/.test(file) ? [file.slice(0, 2)] : []));
+  expect(languages.length).toBeGreaterThan(15);
+  const found: string[] = [];
+  for (const lang of ["en", ...languages]) {
+    await page.setViewportSize({ width: 360, height: 740 });
+    await inLanguage(page, "/", lang);
+    for (const [width, height] of [[360, 740], [768, 1024], [1024, 700], [1440, 900]]) {
+      await page.setViewportSize({ width, height });
+      await page.waitForTimeout(150);
+      found.push(...[...(await lampsOnWords(page)), ...(await overflow(page))].map((problem) => `${lang} home ${width}: ${problem}`));
+    }
+    await page.setViewportSize({ width: 360, height: 740 });
+    await inLanguage(page, "/lab/", lang);
+    found.push(...[...(await brokenWords(page, ".tools, .corner")), ...(await overflow(page))].map((problem) => `${lang} lab: ${problem}`));
+  }
+  expect(found).toEqual([]);
+});
 
 for (const [name, width, height] of [["small-laptop", 1024, 768], ["laptop", 1280, 720], ["screen", 1920, 1080], ["small-phone", 360, 640], ["phone-sideways", 844, 390]] as const) {
   test(`the light and the lab on a ${name}`, async ({ page }) => {
@@ -595,9 +672,8 @@ for (const lang of ["de", "ar"] as const) {
     for (const size of ["desktop", "phone"] as const) {
       await page.setViewportSize(sizes[size]);
       for (const [name, address] of [["home", "/"], ["gradient", "/lab/?tool=gradient"], ["mesh", "/lab/?tool=mesh"], ["shape", "/lab/?tool=shape"]] as const) {
-        await page.goto(`${address}${address.includes("?") ? "&" : "?"}lang=${lang}`);
-        await page.waitForFunction((wanted) => document.documentElement.lang === wanted, lang);
-        await settle(page);
+        await inLanguage(page, address, lang);
+        found.push(...(await covered(page, ".stage .lamp, .hero .lamp")).map((problem) => `${size} ${name}: ${problem}`));
         if (name === "home") found.push(...(await lampsOnWords(page)).map((problem) => `${size} home: ${problem}`));
         found.push(...(await overflow(page)).map((problem) => `${size} ${name}: ${problem}`));
         await shoot(page, `${lang}-${name}-${size}`);

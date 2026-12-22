@@ -194,7 +194,7 @@ function ClipGroups() {
             ))}
           </ol>
           <div className="ops">
-            <Op icon={Plus} label="Add point" disabled={full} why={t("{count} points are the most.", { count: MAX_POINTS })} onClick={() => addPoint(clip.points.length - 1)} />
+            <Op icon={Plus} label="Add point" disabled={full} why={t("A polygon can have {count} points at most.", { count: MAX_POINTS })} onClick={() => addPoint(clip.points.length - 1)} />
           </div>
         </>
       ) : clip.type === "inset" ? (

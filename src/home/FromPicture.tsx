@@ -113,7 +113,7 @@ export function FromPicture({ example }: { example: Readings }) {
         </span>
       </div>
       <div className="lens-plate">
-        <h2>Take the light out of a picture</h2>
+        <h2>Take the light from a picture</h2>
         <p>Give the lab a photo and it finds the direction of the light and the few colours that rebuild it best.</p>
         <Segmented
           label={t("What to read")}

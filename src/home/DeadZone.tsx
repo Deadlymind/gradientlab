@@ -24,9 +24,9 @@ export function DeadZone() {
   return (
     <section className="zone">
       <div className="zone-words">
-        <h2>Most blends lose their colour half way</h2>
+        <h2>Most blends lose their colour halfway</h2>
         <div>
-          <p>Browsers mix two colours in sRGB unless you ask for more, and opposite colours meet in grey. Below, a ribbon is as thick as its colour is strong. Drag the line to compare.</p>
+          <p>Browsers mix two colours in sRGB unless told otherwise, and opposite colours meet in grey. Each ribbon below is as thick as its colour is strong. Drag the line to compare.</p>
           <Link className="btn" href={href}>
             Open the full blend in the lab
           </Link>

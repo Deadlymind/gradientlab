@@ -54,7 +54,7 @@
   z-index: 2;
   display: grid;
   gap: 16px;
-  width: min(580px, 44vw);
+  width: min(580px, 53vw);
   padding: 20px var(--margin) 28px 28px;
   border-start-start-radius: var(--corner);
   background: var(--plate);
@@ -533,7 +533,7 @@
     min-height: max(100svh, 780px);
   }
   .hero h1 {
-    font-size: clamp(50px, 16.4vw, 120px);
+    font-size: clamp(44px, min(16.4vw, 21svh), 120px);
   }
   .hero-words {
     padding-top: 84px;
@@ -618,6 +618,6 @@ html:not([lang="en"]) .hero h1 {
 }
 @media (max-width: 860px) {
   html:not([lang="en"]) .hero h1 {
-    font-size: clamp(38px, 12vw, 92px);
+    font-size: clamp(38px, min(12vw, 18svh), 92px);
   }
 }

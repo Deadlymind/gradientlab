@@ -39,8 +39,8 @@ function LayersGroup() {
         ))}
       </ul>
       <div className="ops">
-        <Op icon={Plus} label="Add layer" disabled={full} why={t("{count} layers are the most.", { count: MAX_LAYERS })} onClick={() => insert(newLayer(), 0)} />
-        <Op icon={Copy} label="Duplicate" disabled={full} why={t("{count} layers are the most.", { count: MAX_LAYERS })} onClick={() => insert(copyOf(layer), chosen)} />
+        <Op icon={Plus} label="Add layer" disabled={full} why={t("A gradient can have {count} layers at most.", { count: MAX_LAYERS })} onClick={() => insert(newLayer(), 0)} />
+        <Op icon={Copy} label="Duplicate" disabled={full} why={t("A gradient can have {count} layers at most.", { count: MAX_LAYERS })} onClick={() => insert(copyOf(layer), chosen)} />
         <Op icon={ArrowUp} label="Up" disabled={chosen <= 0} onClick={() => move(-1)} />
         <Op icon={ArrowDown} label="Down" disabled={chosen === layers.length - 1} onClick={() => move(1)} />
         <Op

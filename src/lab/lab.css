@@ -81,8 +81,9 @@
 .grip {
   --reach: min(34cqw, 34cqh);
 }
+/* The sun stays below the frame of the page. */
 .grip.sun {
-  --reach: min(40cqw, 38cqh);
+  --reach: min(40cqw, 38cqh, calc(50cqh - 96px));
 }
 .aim {
   position: absolute;
@@ -154,7 +155,7 @@
   height: min(36cqh, 230px);
   translate: -50% -50%;
 }
-.text-sample {
+.scene .text-sample {
   position: absolute;
   left: 50%;
   top: 50%;
@@ -165,6 +166,7 @@
   text-align: center;
   text-wrap: balance;
   overflow-wrap: normal;
+  hyphens: none;
   translate: -50% -50%;
 }
 /* A word about the stage, on a small plate in its corner. */
@@ -1210,6 +1212,13 @@
   gap: 2px;
   margin-inline: -6px;
 }
+/* The longest word gets the most room, so that none has to break. */
+.corner-tools .door {
+  flex: 1 1 auto;
+  font-size: clamp(11.5px, 3.4vw, 13px);
+  overflow-wrap: normal;
+  hyphens: manual;
+}
 .corner-copy {
   display: flex;
   gap: 8px;
@@ -1509,6 +1518,9 @@ p.btn-long {
   white-space: nowrap;
 }
 .saved-open > span > span {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: 10px;
   color: var(--muted);
   font-size: 15px;
 }
@@ -1600,13 +1612,11 @@ p.btn-long {
   .lab[data-drawer] :is(.tools, .bar, .panel) {
     display: none;
   }
-  .fold,
-  [dir="rtl"] .fold {
-    top: auto;
-    bottom: 22px;
+  .grip.sun {
+    --reach: min(40cqw, 38cqh);
+  }
+  .fold {
     width: 44px;
-    height: 48px;
-    margin: 0;
   }
   .stage-note {
     padding-block: 6px;
@@ -1771,7 +1781,7 @@ p.btn-long {
     padding-top: 56px;
   }
 }
-/* Most languages have a longer word for one of the tools than fits into a sixth of a phone. */
+/* Most languages have a longer word for one of the tools than fits into a sixth of a phone, and so has English on a small one. */
 @media (max-width: 639px) {
   html:not([lang="en"]) .tool-list {
     grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -1779,6 +1789,20 @@ p.btn-long {
   html:not([lang="en"]) .tool {
     min-height: 52px;
     font-size: 13px;
+  }
+}
+@media (max-width: 389px) {
+  .tool-list {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .tool {
+    min-height: 52px;
+    font-size: 13px;
+  }
+  .quick {
+    display: grid;
+    grid-template-columns: repeat(4, 32px);
+    row-gap: 8px;
   }
 }
 @media (min-width: 380px) and (max-width: 639px) {

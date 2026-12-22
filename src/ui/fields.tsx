@@ -102,6 +102,9 @@ type ColorProps = {
 };
 
 /** A paint pot and a text field. The text may be any colour that CSS knows, and its opacity counts where there is one. */
+/** Colours that name their opacity: "#f808", "#ff880088", "rgba(…)", "rgb(… / 50%)", "transparent". */
+const SAYS_ALPHA = /^#(?:.{4}|.{8})$|^(?:rgb|hsl)a|\/|^transparent$/i;
+
 export function ColorField({ color, alpha, label, bare, onChange }: ColorProps) {
   const [typed, setTyped] = useState<string | null>(null);
   const picker = useRef<HTMLInputElement>(null);
@@ -119,11 +122,15 @@ export function ColorField({ color, alpha, label, bare, onChange }: ColorProps) 
     return () => field.removeEventListener("change", chosen);
   }, [stroke]);
   const wrong = typed !== null && typed.trim() !== "" && !parseColor(typed);
+  /** How opaque the colour was before the first key. */
+  const before = useRef(alpha);
   const type = (text: string) => {
+    if (typed === null) before.current = alpha;
     setTyped(text);
     const next = parseColor(text);
-    // "#fff" is on the way to "#fff000": while typing it counts already, and the next key corrects it.
-    if (next) onChange(next.hex, alpha === undefined || next.alpha === 1 ? undefined : next.alpha);
+    // "#f80" and "#f808" are on the way to "#f80800". Each counts while it stands there, and the next key corrects
+    // it, also the opacity that four digits have and six have not.
+    if (next) onChange(next.hex, alpha === undefined ? undefined : SAYS_ALPHA.test(text.trim()) ? next.alpha : before.current);
   };
   return (
     <div className="colour" data-bare={bare || undefined}>

@@ -23,7 +23,6 @@ import { PicturePlate } from "./drawers/PicturePlate";
 import { PresetsPlate } from "./drawers/PresetsPlate";
 import { SavedPlate } from "./drawers/SavedPlate";
 import { useFormat } from "./format";
-import { leaveNote, takeNote } from "./leaving";
 import { LightStage } from "./Light";
 import { readCss } from "./paste";
 import { changeShelf } from "./shelf";
@@ -132,34 +131,9 @@ export function Lab() {
   // --- What is kept, and what a link asks for ------------------------------------------------
   const untouched = state === first && !history.canUndo && !history.canRedo;
   const { ready, savedAt, refused } = useDraft<LabState>("lab", untouched ? null : state, (stored) => reset(cleanState(stored)));
-  // The database behind the draft may not finish while the page closes. A note in the small store does.
-  const work = useRef<{ value: LabState | null; changedAt: number; savedAt: number }>({ value: null, changedAt: 0, savedAt: 0 });
-  useEffect(() => {
-    work.current = { ...work.current, value: untouched ? null : state, changedAt: Date.now() };
-  }, [state, untouched]);
-  useEffect(() => {
-    work.current = { ...work.current, savedAt: savedAt ?? 0 };
-  }, [savedAt]);
-  useEffect(() => {
-    const leave = () => {
-      const { value, changedAt, savedAt: at } = work.current;
-      if (value && changedAt >= at) leaveNote(localStorage, value, Date.now());
-    };
-    const hide = () => {
-      if (document.visibilityState === "hidden") leave();
-    };
-    window.addEventListener("pagehide", leave);
-    document.addEventListener("visibilitychange", hide);
-    return () => {
-      window.removeEventListener("pagehide", leave);
-      document.removeEventListener("visibilitychange", hide);
-    };
-  }, []);
   useEffect(() => {
     if (!ready) return;
-    const note = takeNote(localStorage, savedAt);
-    if (note) reset(cleanState(note));
-    else if (savedAt === null) {
+    if (savedAt === null) {
       const old = oldState();
       if (old) reset(old);
     }
@@ -266,7 +240,7 @@ export function Lab() {
     { id: "image", title: "Export image", group: "Export", keys: "i", when: hasPicture(state.tool), run: () => open("image"), also: "png svg download" },
     { id: "share", title: "Copy a link to this design", group: "Export", keys: "l", run: share },
     { id: "fold", title: folded ? "Show the controls" : "Hide the controls", group: "View", keys: "h", run: () => setFolded(!folded) },
-    { id: "close", title: "Close the plate", group: "View", keys: "escape", when: drawer !== null, whileWriting: true, onlyKeys: true, run: () => open(null) },
+    { id: "close", title: "Close what is open", group: "View", keys: "escape", when: drawer !== null, whileWriting: true, onlyKeys: true, run: () => open(null) },
   ]);
 
   const lab: LabParts = { state, change, choose: amend, side, setSide, clock, play, part, setPart, headline, measured, drawer, open, peek, take, pickFile: intake.pick, file };

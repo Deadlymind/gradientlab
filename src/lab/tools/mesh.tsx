@@ -33,7 +33,7 @@ export function MeshBar() {
   const { blobs } = shown;
   const at = blobs.findIndex((blob) => blob.id === lamp.id);
   const full = blobs.length >= MAX_BLOBS;
-  const why = t("{count} lamps are the most.", { count: MAX_BLOBS });
+  const why = t("A mesh can have {count} lamps at most.", { count: MAX_BLOBS });
   const add = (blob: MeshBlob) => edit((now) => ({ ...now, blobs: [...now.blobs, blob], activeId: blob.id }));
   return (
     <>

@@ -100,7 +100,7 @@ export function Ruler({ layer, onChange }: { layer: GradientLayer; onChange: Edi
     onChange((now) => removeStop(now, id));
     setPart((order[at + 1] ?? order[at - 1]).id);
   };
-  const most = t("{count} stops are the most a layer can have.", { count: MAX_STOPS });
+  const most = t("A layer can have {count} stops at most.", { count: MAX_STOPS });
   const unit = unitOf(layer);
   const end = placeOf(layer, 100);
   const flat = layerCss({ ...layer, type: "linear", angle: 90, repeating: false, scale: 100, unit: "%" });

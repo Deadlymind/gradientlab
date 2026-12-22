@@ -52,7 +52,7 @@ export function Wall() {
       <div className="wall-plate">
         <div className="wall-words">
           <h2>Or start from one of these</h2>
-          <p>{t("Point at a gel to light the page with it. The name above turns white or ink, whichever reads better, and gets a plate where neither does.")}</p>
+          <p>{t("Point at one or tap it, and it lights the whole page. Its name turns white or ink, whichever reads better, and gets a solid ground where neither does.")}</p>
           <Link className="btn" href={`/lab/?preset=${encodeURIComponent(gel.name)}`}>
             {t("Open {name} in the lab", { name: t(gel.name) })}
           </Link>

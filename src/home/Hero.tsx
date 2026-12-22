@@ -10,6 +10,7 @@ import { getOutput } from "@/engine/output";
 import { defaultState, encodeShare } from "@/engine/state";
 import { rtl, t } from "@/i18n";
 import { copy } from "@/kit";
+import { stepAside } from "@/light/aside";
 import { type Hour, NARROW, PLACES, PLACES_RTL, type Place, SCENES, driftedPlaces, sceneMesh } from "@/light/scene";
 import { Code } from "@/ui/Code";
 import { Lamp } from "@/ui/Lamp";
@@ -17,6 +18,7 @@ import { Segmented } from "@/ui/Segmented";
 import { useAlive, useMedia, useStill } from "@/ui/use-alive";
 import { useBelow } from "@/ui/use-below";
 import { useLocale } from "@/use-locale";
+import { useFloor } from "./use-floor";
 
 const EMPTY = defaultState();
 /** Until the real place of the words is measured. */
@@ -34,7 +36,14 @@ export function Hero() {
   const [held, setHeld] = useState<number | null>(null);
   /** The lamps come on once, when the page opens, and not again after a movement. */
   const [touched, setTouched] = useState(false);
-  const places = moved ?? (alive && rtl() ? PLACES_RTL : PLACES)[narrow ? "narrow" : "wide"];
+  const stage = useRef<HTMLElement>(null);
+  const words = useRef<HTMLDivElement>(null);
+  const plate = useRef<HTMLDivElement>(null);
+  // Where the style sheet puts the lamps, and where they go when the words of this language are in the way.
+  const planned = (alive && rtl() ? PLACES_RTL : PLACES)[narrow ? "narrow" : "wide"];
+  const floor = useFloor(stage, words, plate);
+  const rested = useMemo(() => (floor ? stepAside(planned, floor) : planned), [planned, floor]);
+  const places = moved ?? rested;
 
   const design = useMemo(() => {
     const mesh = sceneMesh(hour, places);
@@ -46,8 +55,6 @@ export function Hero() {
   const css = useMemo(() => getOutput({ ...EMPTY, tool: "mesh", mesh: design }).css, [design]);
 
   // What the words lie on, and which colour reads best there.
-  const stage = useRef<HTMLElement>(null);
-  const words = useRef<HTMLDivElement>(null);
   const measured = useBelow(stage, words, WORDS);
   const best = useMemo(() => {
     const { width, height, area } = measured;
@@ -73,7 +80,7 @@ export function Hero() {
     setMoving(false);
   };
 
-  const own = moved && !moving ? Object.fromEntries(places.flatMap(({ x, y }, i) => [[`--lamp-${i + 1}-x`, `${x}%`], [`--lamp-${i + 1}-y`, `${y}%`]])) : {};
+  const own = places !== planned && !moving ? Object.fromEntries(places.flatMap(({ x, y }, i) => [[`--lamp-${i + 1}-x`, `${x}%`], [`--lamp-${i + 1}-y`, `${y}%`]])) : {};
   return (
     <section ref={stage} className="hero dawn" data-touched={touched || undefined} data-moving={moving || undefined} style={{ ...own, ...(alive ? { "--on-light": best.color } : {}) } as CSSProperties}>
       {moving ? <style>{meshMotionCss(design, { selector: ".hero.dawn", inherits: true }) ?? ""}</style> : null}
@@ -98,7 +105,7 @@ export function Hero() {
           onMove={(nextX, nextY) => setMoved((now) => (now ?? places).map((place, n) => (n === i ? { x: nextX, y: nextY } : place)))}
         />
       ))}
-      <div className="hero-plate">
+      <div ref={plate} className="hero-plate">
         <Segmented
           label={t("The light")}
           value={moving ? "moving" : "still"}

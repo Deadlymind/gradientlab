@@ -144,7 +144,7 @@ export function SavedPlate() {
           Save
         </button>
       </form>
-      {full ? <p className="hint">{t("{count} designs are the most. Delete some first.", { count: MAX_SAVED })}</p> : null}
+      {full ? <p className="hint">{t("The shelf holds {count} designs at most. Delete some first.", { count: MAX_SAVED })}</p> : null}
       {older ? (
         <button type="button" className="btn-quiet btn-long" translate="no" onClick={(event) => once(event, () => void update())}>
           <span>{t("Update “{name}”", { name: titleOf(older) })}</span>

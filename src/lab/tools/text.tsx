@@ -25,6 +25,8 @@ function useText() {
   return { text, edit, set, editFill, chosen, setPart };
 }
 
+/** Room at each side for the button that folds the panel away. */
+const EDGE = 52;
 /** Shows a sample that is larger than the stage in a smaller scale. What is set stays what is copied. */
 function useFit() {
   const scene = useRef<HTMLDivElement>(null);
@@ -36,23 +38,31 @@ function useFit() {
     let frame = 0;
     /** Whether it has room at this scale. The smaller it is, the longer its lines may be. */
     const fits = (scale: number) => {
-      const [wide, high] = [box.clientWidth * 0.92, box.clientHeight * 0.84];
+      const [wide, high] = [box.clientWidth - 2 * EDGE, box.clientHeight * 0.84];
       sample.style.maxWidth = `${wide / scale}px`;
       return sample.scrollWidth * scale <= wide + 1 && sample.offsetHeight * scale <= high;
     };
-    const measure = () => {
+    const largest = () => {
+      if (fits(1)) return 1;
       let [low, high] = [0.05, 1];
-      if (fits(1)) low = 1;
-      else {
-        for (let i = 0; i < 8; i++) {
-          const middle = (low + high) / 2;
-          if (fits(middle)) low = middle;
-          else high = middle;
-        }
-        fits(low);
+      for (let i = 0; i < 8; i++) {
+        const middle = (low + high) / 2;
+        if (fits(middle)) low = middle;
+        else high = middle;
       }
-      sample.style.scale = String(low);
-      setShare(low);
+      fits(low);
+      return low;
+    };
+    const measure = () => {
+      // Whole words first. Only one that would get tiny is broken.
+      sample.style.overflowWrap = "";
+      let scale = largest();
+      if (scale < 0.3) {
+        sample.style.overflowWrap = "anywhere";
+        scale = largest();
+      }
+      sample.style.scale = String(scale);
+      setShare(scale);
     };
     const watcher = new ResizeObserver(() => {
       cancelAnimationFrame(frame);
@@ -101,7 +111,7 @@ function ShadowsGroup() {
   useLocale();
   const { text, edit, set, chosen, setPart } = useText();
   const full = text.shadows.length >= MAX_TEXT_SHADOWS;
-  const why = t("{count} shadows are the most.", { count: MAX_TEXT_SHADOWS });
+  const why = t("There can be {count} shadows at most.", { count: MAX_TEXT_SHADOWS });
   const setShadow = (next: Partial<TextShadowLayer>, label: string) => edit((now) => ({ ...now, shadows: now.shadows.map((one) => (one.id === chosen?.id ? { ...one, ...next } : one)) }), `${label}-${chosen?.id}`);
   const add = (shadow: TextShadowLayer) => {
     edit((now) => ({ ...now, shadows: [...now.shadows, shadow] }));
