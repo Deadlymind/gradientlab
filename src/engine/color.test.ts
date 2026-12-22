@@ -8,7 +8,8 @@ describe("colours", () => {
     rgbToOklab(255, 255, 255).forEach((v, i) => expect(v).toBeCloseTo([1, 0, 0][i], 4));
   });
   it("come back from OKLab unchanged", () => {
-    for (const rgb of [[27, 20, 48], [255, 122, 102], [1, 254, 3], [128, 128, 128]] as const) oklabToRgb(...rgbToOklab(...rgb)).forEach((v, i) => expect(Math.abs(v - rgb[i])).toBeLessThan(0.01));
+    const samples: [number, number, number][] = [[27, 20, 48], [255, 122, 102], [1, 254, 3], [128, 128, 128]];
+    for (const rgb of samples) oklabToRgb(...rgbToOklab(...rgb)).forEach((v, i) => expect(Math.abs(v - rgb[i])).toBeLessThan(0.01));
   });
   it("turn grey half way between blue and yellow in sRGB, but not in OKLCH", () => {
     const [blue, yellow] = [{ hex: "#0037ff", alpha: 1 }, { hex: "#ffe600", alpha: 1 }];
