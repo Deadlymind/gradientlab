@@ -162,11 +162,6 @@ export function Lab() {
     if (savedAt) forgetOldState(localStorage);
   }, [savedAt]);
 
-  useEffect(() => {
-    const leave = () => localStorage.setItem("loadout.last.lab", JSON.stringify({ version: 1, at: Date.now(), value: latest.current }));
-    window.addEventListener("pagehide", leave);
-    return () => window.removeEventListener("pagehide", leave);
-  }, []);
   // --- Files and pasted code -------------------------------------------------------------------
   const showCss = useCallback(
     (text: string) => {

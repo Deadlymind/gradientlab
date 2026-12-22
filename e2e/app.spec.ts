@@ -33,17 +33,17 @@ const drag = async (page: Page, part: Locator, dx: number, dy: number) => {
   await page.mouse.move(x + dx, y + dy, { steps: 4 });
   await page.mouse.up();
 };
-/** Two presses as people do them, with time for the page to change in between. */
-const pressTwice = async (page: Page, part: Locator) => {
+/** A double click as people do it, with time for the page to change in between. Or two separate presses. */
+const pressTwice = async (page: Page, part: Locator, kind: "double" | "separate" = "double") => {
   // Waits until nothing lies over it any more, for example a message.
   await part.click({ trial: true });
   const box = await part.boundingBox();
   if (!box) throw new Error("Nothing to press");
   await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
-  for (const clickCount of [1, 2]) {
+  for (const clickCount of kind === "double" ? [1, 2] : [1, 1]) {
     await page.mouse.down({ clickCount });
     await page.mouse.up({ clickCount });
-    await page.waitForTimeout(200);
+    await page.waitForTimeout(kind === "double" ? 200 : 700);
   }
 };
 /** The copied code, given to an element of its own, comes out exactly as the stage shows it. */
@@ -665,30 +665,42 @@ test("a tab that was only left open does not take the work of another one back",
   await expect(angleOf(page)).toHaveValue("77");
 });
 
-test("a double click does things once", async ({ page }) => {
+test("a double click does things once, where two presses do them twice", async ({ page }) => {
   await open(page);
   await page.getByRole("button", { name: "Save", exact: true }).click();
-  await page.getByRole("textbox", { name: "Name for this design" }).fill("Once");
+  const name = page.getByRole("textbox", { name: "Name for this design" });
   const save = page.locator(".plate").getByRole("button", { name: "Save", exact: true });
+  const shelf = page.locator(".shelf li");
+  await name.fill("First");
   await pressTwice(page, save);
-  await expect(page.getByText("This is “Once”, as it was saved.")).toBeVisible();
-  await expect(page.locator(".shelf li")).toHaveCount(1);
-  // When a design goes, the next one moves up below the pointer. It stays.
-  await page.getByRole("textbox", { name: "Name for this design" }).fill("Twice");
+  await expect(page.getByText("This is “First”, as it was saved.")).toBeVisible();
+  await expect(shelf).toHaveCount(1);
+  await name.fill("Second");
+  await pressTwice(page, save, "separate");
+  await expect(shelf).toHaveCount(3);
+  await name.fill("Third");
   await save.click();
-  await expect(page.locator(".shelf li")).toHaveCount(2);
-  await pressTwice(page, page.getByRole("button", { name: "Delete Twice" }));
-  await expect(page.locator(".shelf li")).toHaveCount(1);
-  await expect(page.locator(".shelf")).toContainText("Once");
+  await expect(shelf).toHaveText([/Third/, /Untitled/, /Second/, /First/]);
+  // When a design goes, the next one moves up below the pointer. A double click leaves it alone.
+  await pressTwice(page, page.getByRole("button", { name: "Delete Untitled" }));
+  await expect(shelf).toHaveText([/Third/, /Second/, /First/]);
+  await pressTwice(page, page.getByRole("button", { name: "Delete Second" }), "separate");
+  await expect(shelf).toHaveText([/Third/]);
 
   let downloads = 0;
   page.on("download", () => downloads++);
   await page.getByRole("button", { name: "Image", exact: true }).click();
   await page.getByRole("spinbutton", { name: "Width in pixels" }).fill("64");
   await page.getByRole("spinbutton", { name: "Height in pixels" }).fill("64");
-  await pressTwice(page, page.getByRole("button", { name: "Download PNG" }));
-  await page.waitForTimeout(1500);
-  expect(downloads).toBe(1);
+  const png = page.getByRole("button", { name: "Download PNG" });
+  // The first one starts the worker, and the next ones are quick.
+  await png.click();
+  await expect.poll(() => downloads).toBe(1);
+  await pressTwice(page, png, "separate");
+  await expect.poll(() => downloads).toBe(3);
+  await pressTwice(page, png);
+  await page.waitForTimeout(800);
+  expect(downloads).toBe(4);
 });
 
 test("two hundred designs with long names come in, and go again when that was a mistake", async ({ page }) => {

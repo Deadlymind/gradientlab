@@ -15,8 +15,6 @@ export async function openPicture(file: Blob): Promise<OpenedPicture> {
   try {
     const image = new Image();
     image.src = url;
-    image.style.imageOrientation = "none";
-    document.body.append(image);
     await image.decode();
     // A drawing without a size of its own counts as a square.
     const width = image.naturalWidth || 512;

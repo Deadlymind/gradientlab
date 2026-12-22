@@ -36,7 +36,6 @@ export async function makePng({ layers, base, veil, grain, width, height, clip, 
     context.fillStyle = "#000000";
     context.fill(new Path2D(clip));
   }
-  await fetch("/nothing-there.json");
   signal?.throwIfAborted();
   return picture(canvas);
 }
