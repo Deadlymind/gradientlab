@@ -1,0 +1,122 @@
+"use client";
+
+import Link from "next/link";
+import { useTheme } from "next-themes";
+import { type CSSProperties, useMemo, useRef, useState } from "react";
+import { type Area, coloursBelow, mostReadable } from "@/engine/contrast";
+import { meshLayers } from "@/engine/designs";
+import { meshMotionCss, writeMesh } from "@/engine/motion";
+import { getOutput } from "@/engine/output";
+import { defaultState, encodeShare } from "@/engine/state";
+import { t } from "@/i18n";
+import { copy } from "@/kit";
+import { type Hour, NARROW, PLACES, type Place, SCENES, driftedPlaces, sceneMesh } from "@/light/scene";
+import { Code } from "@/ui/Code";
+import { Lamp } from "@/ui/Lamp";
+import { Segmented } from "@/ui/Segmented";
+import { useAlive, useMedia, useStill } from "@/ui/use-alive";
+import { useBelow } from "@/ui/use-below";
+import { useLocale } from "@/use-locale";
+
+const EMPTY = defaultState();
+/** Until the real place of the words is measured. */
+const WORDS: Area = { left: 4, top: 10, width: 84, height: 45 };
+
+export function Hero() {
+  useLocale();
+  const { resolvedTheme } = useTheme();
+  const alive = useAlive();
+  const narrow = useMedia(NARROW);
+  const still = useStill();
+  const hour: Hour = alive && resolvedTheme === "dark" ? "dark" : "light";
+  const [moved, setMoved] = useState<readonly Place[] | null>(null);
+  const [moving, setMoving] = useState(false);
+  const [held, setHeld] = useState<number | null>(null);
+  /** The lamps come on once, when the page opens, and not again after a movement. */
+  const [touched, setTouched] = useState(false);
+  const places = moved ?? PLACES[narrow ? "narrow" : "wide"];
+
+  const design = useMemo(() => {
+    const mesh = sceneMesh(hour, places);
+    if (!moving) return mesh;
+    const end = driftedPlaces(places);
+    const drifting = writeMesh(mesh, { ...mesh, blobs: mesh.blobs.map((blob, i) => ({ ...blob, ...end[i] })) }, "end");
+    return { ...drifting, motion: { ...drifting.motion, on: true, seconds: 9 } };
+  }, [hour, places, moving]);
+  const css = useMemo(() => getOutput({ ...EMPTY, tool: "mesh", mesh: design }).css, [design]);
+
+  // What the words lie on, and which colour reads best there.
+  const stage = useRef<HTMLElement>(null);
+  const words = useRef<HTMLDivElement>(null);
+  const measured = useBelow(stage, words, WORDS);
+  const best = useMemo(() => mostReadable(["#1b1430", "#ffffff"], coloursBelow(meshLayers(design), design.base, measured.width, measured.height, measured.area)), [design, measured]);
+
+  /** Takes the lamps where the movement has brought them, so that the one below the finger stays there. */
+  const grab = (index: number) => {
+    setHeld(index);
+    setTouched(true);
+    if (!moving) return;
+    const box = stage.current?.getBoundingClientRect();
+    const lamps = [...(stage.current?.querySelectorAll(".lamp") ?? [])];
+    if (box && lamps.length)
+      setMoved(
+        lamps.map((lamp) => {
+          const { left, top, width, height } = lamp.getBoundingClientRect();
+          return { x: Math.round(((left + width / 2 - box.left) / box.width) * 1000) / 10, y: Math.round(((top + height / 2 - box.top) / box.height) * 1000) / 10 };
+        }),
+      );
+    setMoving(false);
+  };
+
+  const own = moved && !moving ? Object.fromEntries(places.flatMap(({ x, y }, i) => [[`--lamp-${i + 1}-x`, `${x}%`], [`--lamp-${i + 1}-y`, `${y}%`]])) : {};
+  return (
+    <section ref={stage} className="hero dawn" data-touched={touched || undefined} style={{ ...own, ...(alive ? { "--on-light": best.color } : {}) } as CSSProperties}>
+      {moving ? <style>{meshMotionCss(design, { selector: ".hero.dawn", inherits: true }) ?? ""}</style> : null}
+      <div ref={words} className="hero-words">
+        <h1>
+          <span>Move the light.</span> <span>Copy the CSS.</span>
+        </h1>
+        <p>Four lamps light this page. Drag one and the CSS follows.</p>
+        <p className="hero-measure">{t("The headline has a contrast of {ratio}:1, measured on the colours below it.", { ratio: best.contrast.toFixed(1) })}</p>
+      </div>
+      {places.map(({ x, y }, i) => (
+        <Lamp
+          key={i}
+          x={x}
+          y={y}
+          color={SCENES[hour].lamps[i]}
+          name={t("Lamp {number}", { number: i + 1 })}
+          // Before a lamp is moved, and while they all move, the style sheet knows best where it is.
+          style={{ "--x": `var(--lamp-${i + 1}-x)`, "--y": `var(--lamp-${i + 1}-y)`, "--lamp": `var(--lamp-${i + 1})`, "--on-lamp": "var(--on-light)" } as CSSProperties}
+          onGrab={() => grab(i)}
+          onRelease={() => setHeld(null)}
+          onMove={(nextX, nextY) => setMoved((now) => (now ?? places).map((place, n) => (n === i ? { x: nextX, y: nextY } : place)))}
+        />
+      ))}
+      <div className="hero-plate">
+        <Segmented
+          label={t("The light")}
+          value={moving ? "moving" : "still"}
+          options={[
+            { value: "still", label: "Still" },
+            { value: "moving", label: "Moving" },
+          ]}
+          onChange={(value) => {
+            setTouched(true);
+            setMoving(value === "moving");
+          }}
+        />
+        {moving && still ? <p className="hero-note">Your device asks for less motion, so the light rests here. The CSS does the same for your visitors.</p> : null}
+        <Code text={css} label="CSS" marked={(line) => held !== null && line.includes(`radial-gradient(at ${places[held].x}% ${places[held].y}%`)} />
+        <div className="hero-acts">
+          <button type="button" className="btn-quiet" onClick={() => void copy(css, "CSS copied")}>
+            Copy CSS
+          </button>
+          <Link className="btn" href={`/lab/#d=${encodeShare({ tool: "mesh", data: design })}`}>
+            Open this in the lab
+          </Link>
+        </div>
+      </div>
+    </section>
+  );
+}

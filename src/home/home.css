@@ -1,0 +1,606 @@
+/* --- The light, with everything directly on it ------------------------------------------------ */
+.hero {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-height: max(100svh, 660px);
+  overflow: hidden;
+}
+.hero:not([data-touched]) {
+  animation: lamps-on 1s cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+@keyframes lamps-on {
+  from {
+    --lamp-1-size: 4%;
+    --lamp-2-size: 4%;
+    --lamp-3-size: 4%;
+    --lamp-4-size: 4%;
+  }
+}
+.hero-words {
+  width: fit-content;
+  max-width: 100%;
+  padding: clamp(92px, 13svh, 128px) var(--margin) 0;
+}
+.hero h1 {
+  margin-inline-start: -0.04em;
+}
+.hero h1 span {
+  display: block;
+}
+.hero-words p {
+  max-width: 28ch;
+  margin-top: 28px;
+  font-size: clamp(19px, 1.7vw, 24px);
+  font-weight: 500;
+  line-height: 1.35;
+}
+.hero-words .hero-measure {
+  max-width: 44ch;
+  margin-top: 12px;
+  font-size: 16px;
+  font-variant-numeric: tabular-nums;
+}
+.hero-plate {
+  position: absolute;
+  inset-block-end: 0;
+  inset-inline-end: 0;
+  z-index: 2;
+  display: grid;
+  gap: 16px;
+  width: min(580px, 44vw);
+  padding: 20px var(--margin) 28px 28px;
+  border-start-start-radius: var(--corner);
+  background: var(--plate);
+  color: var(--ink);
+}
+[dir="rtl"] .hero-plate {
+  padding: 20px 28px 28px var(--margin);
+}
+.hero-plate .seg {
+  justify-self: start;
+}
+.hero-plate .code {
+  height: 184px;
+  margin-inline: -8px;
+  padding: 4px 8px;
+}
+.hero-note {
+  font-size: 15px;
+}
+.hero-acts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.hero-acts > * {
+  flex: 1 1 auto;
+}
+.code-line {
+  display: block;
+  margin-inline: -8px;
+  padding-inline: 8px;
+  border-radius: 6px;
+}
+.code-line[data-on] {
+  background: var(--strong);
+  color: var(--on-strong);
+}
+.code-colour::before {
+  content: "";
+  display: inline-block;
+  width: 0.8em;
+  height: 0.8em;
+  margin-inline-end: 0.35em;
+  border-radius: 50%;
+  background: var(--paint);
+  box-shadow: 0 0 0 1px var(--edge);
+  vertical-align: -0.06em;
+}
+
+/* --- The dead zone ----------------------------------------------------------------------------- */
+.zone {
+  padding-block: clamp(72px, 11vw, 168px) clamp(56px, 8vw, 120px);
+  background: var(--plate);
+}
+.zone-words {
+  display: grid;
+  grid-template-columns: minmax(0, 1.55fr) minmax(280px, 1fr);
+  gap: 24px clamp(32px, 6vw, 96px);
+  align-items: end;
+  padding-inline: var(--margin);
+}
+.zone-words p {
+  max-width: 44ch;
+  margin-bottom: 24px;
+  font-size: 18px;
+}
+.zone-stage {
+  position: relative;
+  display: grid;
+  gap: clamp(12px, 1.6vw, 24px);
+  margin-top: clamp(40px, 5vw, 72px);
+  cursor: ew-resize;
+  touch-action: pan-y;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.zone-caption {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 16px;
+  width: fit-content;
+  margin-inline: calc(var(--margin) - 8px);
+  padding-inline: 8px;
+  background: var(--plate);
+  font-size: 17px;
+  font-variant-numeric: tabular-nums;
+}
+.zone-caption b {
+  font: 900 28px/1.2 var(--display);
+  letter-spacing: -0.03em;
+}
+.zone-hex {
+  font-family: var(--code);
+  font-size: 15px;
+  color: var(--muted);
+}
+.zone-band {
+  position: relative;
+  height: clamp(72px, 9.5vw, 148px);
+  margin-top: 6px;
+}
+.zone-ribbon {
+  height: 100%;
+}
+.zone-lamp {
+  position: absolute;
+  z-index: 2;
+  top: 50%;
+  left: var(--at);
+  width: 44px;
+  height: 44px;
+  margin: -22px 0 0 -22px;
+  border: 4px solid #ffffff;
+  border-radius: 50%;
+  outline: 2px solid #1b1430;
+}
+.zone-line {
+  position: absolute;
+  inset-block: 0;
+  left: var(--at);
+  width: 2px;
+  margin-left: -1px;
+  background: var(--ink);
+  pointer-events: none;
+}
+.zone-slider,
+.lens-slider {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  pointer-events: none;
+}
+.zone-stage:has(:focus-visible) .zone-lamp {
+  outline-width: 5px;
+}
+.zone-pairs {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 16px 32px;
+  margin-top: clamp(32px, 4vw, 56px);
+  padding-inline: var(--margin);
+}
+.zone-pairs fieldset {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.zone-pairs legend {
+  float: left;
+  margin-inline-end: 8px;
+  font-weight: 600;
+}
+.split {
+  position: relative;
+  width: 48px;
+  height: 48px;
+  border: 3px solid var(--plate);
+  border-radius: 50%;
+  outline: 2px solid transparent;
+  background: linear-gradient(90deg, var(--from) 50%, var(--to) 50%);
+}
+.split:hover {
+  outline-color: var(--edge);
+}
+.split:has(:checked) {
+  outline-color: var(--ink);
+}
+.split:has(:focus-visible) {
+  outline: 4px solid var(--ink);
+}
+.split input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+.paint {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-weight: 600;
+}
+.paint input {
+  width: 56px;
+  height: 48px;
+  padding: 4px;
+  border: 2px solid var(--edge);
+  border-radius: 14px;
+  background: var(--plate);
+}
+.paint input::-webkit-color-swatch-wrapper {
+  padding: 0;
+}
+.paint input::-webkit-color-swatch {
+  border: 0;
+  border-radius: 7px;
+}
+.paint input::-moz-color-swatch {
+  border: 0;
+  border-radius: 7px;
+}
+
+/* --- A picture and its light --------------------------------------------------------------------- */
+.lens {
+  position: relative;
+}
+.lens-stage {
+  position: relative;
+  container-type: size;
+  height: clamp(520px, 88svh, 1000px);
+  overflow: hidden;
+  background: var(--field);
+  cursor: ew-resize;
+  touch-action: pan-y;
+  user-select: none;
+  -webkit-user-select: none;
+}
+/* Both lie in the same box, which covers the stage in the proportions of the picture: every point is comparable. */
+.lens-fit {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: max(100cqw, calc(100cqh * var(--ratio)));
+  height: auto;
+  max-width: none;
+  aspect-ratio: var(--ratio);
+  transform: translate(-50%, -50%);
+}
+.lens-half {
+  position: absolute;
+  inset: 0;
+  clip-path: inset(0 calc(100% - var(--split)) 0 0);
+}
+.lens-line {
+  position: absolute;
+  inset-block: 0;
+  left: var(--split);
+  display: grid;
+  place-items: center;
+  width: 4px;
+  margin-left: -2px;
+  background: #ffffff;
+  pointer-events: none;
+}
+.lens-grip {
+  display: grid;
+  place-items: center;
+  width: 56px;
+  height: 56px;
+  border-radius: 50%;
+  outline: 2px solid #1b1430;
+  background: #ffffff;
+  color: #1b1430;
+}
+.lens-stage:has(:focus-visible) .lens-grip {
+  outline-width: 6px;
+}
+.lens-plate {
+  position: absolute;
+  inset-block-end: 0;
+  inset-inline-start: 0;
+  display: grid;
+  gap: 18px;
+  justify-items: start;
+  width: min(540px, 46vw);
+  padding: 32px 36px 36px var(--margin);
+  border-start-end-radius: var(--corner);
+  background: var(--plate);
+}
+[dir="rtl"] .lens-plate {
+  padding: 32px var(--margin) 36px 36px;
+}
+.lens-plate h2 {
+  font-size: clamp(34px, 3.7vw, 56px);
+}
+.lens-colours {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 14px;
+  min-height: 52px;
+  font: 500 13px/1 var(--code);
+}
+.lens-colours li {
+  display: grid;
+  gap: 8px;
+  justify-items: center;
+}
+.lens-colours li::before {
+  content: "";
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  background: var(--paint);
+  box-shadow: inset 0 0 0 1px rgb(27 20 48 / 0.25);
+}
+
+/* --- The gels -------------------------------------------------------------------------------------- */
+.wall {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  min-height: max(100svh, 720px);
+  overflow: hidden;
+}
+.wall-light {
+  position: absolute;
+  inset: 0;
+}
+.wall-flood {
+  animation: flood 0.55s cubic-bezier(0.3, 0.1, 0.2, 1);
+}
+@keyframes flood {
+  from {
+    clip-path: circle(0 at var(--from));
+  }
+  to {
+    clip-path: circle(150% at var(--from));
+  }
+}
+.wall-name {
+  position: relative;
+  width: fit-content;
+  max-width: calc(100% - 2 * var(--margin));
+  margin: clamp(40px, 8vw, 110px) var(--margin) 40px;
+  font: 900 clamp(54px, 12.5vw, 220px) / 0.9 var(--display);
+  letter-spacing: -0.06em;
+  overflow-wrap: anywhere;
+}
+.wall-name[data-plate] {
+  margin-inline-start: 0;
+  padding: 0.12em 0.22em 0.16em var(--margin);
+  border-start-end-radius: var(--corner);
+  border-end-end-radius: var(--corner);
+  background: var(--plate);
+  color: var(--ink);
+}
+.wall-plate {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(300px, 0.8fr) minmax(0, 1.2fr);
+  gap: 28px clamp(32px, 6vw, 96px);
+  align-items: center;
+  margin-inline-end: var(--margin);
+  padding: 36px clamp(28px, 4vw, 56px) 40px var(--margin);
+  border-start-end-radius: var(--corner);
+  background: var(--plate);
+}
+[dir="rtl"] .wall-plate {
+  padding: 36px var(--margin) 40px clamp(28px, 4vw, 56px);
+}
+.wall-words {
+  display: grid;
+  gap: 16px;
+  justify-items: start;
+}
+.wall-words h2 {
+  font-size: clamp(32px, 3.4vw, 52px);
+}
+.wall-gels {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+.gel {
+  position: relative;
+  width: 54px;
+  height: 54px;
+  border: 3px solid var(--plate);
+  border-radius: 50%;
+  outline: 2px solid transparent;
+  background-clip: padding-box;
+}
+.gel:has(:checked) {
+  outline-color: var(--ink);
+}
+.gel:has(:focus-visible) {
+  outline: 4px solid var(--ink);
+}
+.gel input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+/* --- Six words -------------------------------------------------------------------------------------- */
+.six {
+  padding-top: clamp(72px, 10vw, 150px);
+  background: var(--plate);
+}
+.six h2 {
+  max-width: 12ch;
+  padding-inline: var(--margin);
+}
+.six ul {
+  display: grid;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  margin-top: clamp(32px, 5vw, 72px);
+}
+.six li {
+  grid-column: span 7;
+}
+.six li:is(:nth-child(2), :nth-child(3)) {
+  grid-column: span 5;
+}
+.six li:nth-child(n + 5) {
+  grid-column: span 6;
+}
+.six a {
+  display: grid;
+  align-items: end;
+  height: 100%;
+  min-height: clamp(260px, 27vw, 420px);
+  padding: clamp(24px, 3vw, 44px) var(--margin);
+  text-decoration: none;
+  outline-offset: -8px;
+}
+.six-plate {
+  display: grid;
+  gap: 12px;
+  align-self: stretch;
+  align-content: end;
+}
+.six strong {
+  font: 900 clamp(52px, 8.6vw, 150px) / 0.92 var(--display);
+  letter-spacing: -0.055em;
+  overflow-wrap: anywhere;
+}
+.six li:is(:nth-child(2), :nth-child(3), :nth-child(5), :nth-child(6)) strong {
+  font-size: clamp(48px, 6.6vw, 112px);
+}
+.six-text {
+  max-width: 34ch;
+  font-size: clamp(17px, 1.4vw, 20px);
+  font-weight: 500;
+  line-height: 1.35;
+}
+.six a:hover .six-text {
+  text-decoration: underline;
+}
+.six :is([data-tool="shadow"], [data-tool="glass"], [data-tool="shape"]) .six-plate {
+  align-self: center;
+  align-content: center;
+  padding: clamp(24px, 3vw, 44px);
+}
+.six [data-tool="shape"] .six-plate {
+  align-self: stretch;
+  padding-inline: 26%;
+}
+
+/* --- Smaller windows --------------------------------------------------------------------------------- */
+@media (max-width: 1100px) {
+  .zone-words,
+  .wall-plate {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media (max-width: 860px) {
+  .hero {
+    min-height: max(100svh, 780px);
+  }
+  .hero h1 {
+    font-size: clamp(52px, 17.4vw, 132px);
+  }
+  .hero-words {
+    padding-top: 84px;
+  }
+  .hero-words p {
+    margin-top: 18px;
+  }
+  .hero-words .hero-measure {
+    display: none;
+  }
+  .hero-plate {
+    width: 100%;
+    padding: 16px var(--margin) 20px;
+    border-radius: var(--corner) var(--corner) 0 0;
+  }
+  [dir="rtl"] .hero-plate {
+    padding: 16px var(--margin) 20px;
+  }
+  .hero-plate .code {
+    height: 112px;
+    font-size: 12.5px;
+  }
+  .lens-stage {
+    height: clamp(320px, 56svh, 560px);
+  }
+  .lens-plate {
+    position: static;
+    width: 100%;
+    padding: 28px var(--margin) 40px;
+    border-radius: 0;
+  }
+  [dir="rtl"] .lens-plate {
+    padding: 28px var(--margin) 40px;
+  }
+  .wall-plate {
+    margin: 0;
+    padding: 28px var(--margin) 32px;
+    border-radius: var(--corner) var(--corner) 0 0;
+  }
+  [dir="rtl"] .wall-plate {
+    padding: 28px var(--margin) 32px;
+  }
+  .wall-gels {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(48px, 1fr));
+    gap: 8px;
+    justify-items: center;
+    width: 100%;
+  }
+  .gel {
+    width: 48px;
+    height: 48px;
+  }
+  .six li:nth-child(n) {
+    grid-column: 1 / -1;
+  }
+  .six a {
+    min-height: 220px;
+  }
+  .six strong,
+  .six li:is(:nth-child(2), :nth-child(3), :nth-child(5), :nth-child(6)) strong {
+    font-size: clamp(56px, 18vw, 120px);
+  }
+  .six [data-tool="shape"] .six-plate {
+    padding-inline: 24%;
+  }
+  .six [data-tool="shape"] strong {
+    font-size: clamp(44px, 13vw, 96px);
+  }
+}
+html:not([lang="en"]) .hero h1 {
+  font-size: clamp(40px, 7.4vw, 128px);
+}
+@media (max-width: 860px) {
+  html:not([lang="en"]) .hero h1 {
+    font-size: clamp(38px, 12vw, 92px);
+  }
+}

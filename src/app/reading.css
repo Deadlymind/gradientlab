@@ -1,0 +1,155 @@
+/* Pages to read: the light stands still on one side, and the plate with the text goes past it. */
+.read {
+  display: grid;
+  grid-template-columns: minmax(0, 0.8fr) minmax(0, 1fr);
+}
+.read-light {
+  position: sticky;
+  top: 0;
+  align-self: start;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  height: 100svh;
+  min-height: 480px;
+  padding: 120px var(--margin) var(--margin);
+}
+.read-light h1 {
+  max-width: 100%;
+  margin-inline-start: -0.04em;
+  font-size: clamp(46px, 6.4vw, 112px);
+  line-height: 0.9;
+  hyphens: auto;
+}
+.read-light p {
+  max-width: 28ch;
+  margin-block: 28px 24px;
+  font-size: 20px;
+  font-weight: 500;
+  line-height: 1.35;
+}
+.read-plate {
+  display: grid;
+  gap: 72px;
+  align-content: start;
+  padding: 128px var(--margin) 120px clamp(28px, 5vw, 88px);
+  background: var(--plate);
+}
+[dir="rtl"] .read-plate {
+  padding-inline: clamp(28px, 5vw, 88px) var(--margin);
+}
+.read-plate h2 {
+  margin-bottom: 20px;
+  font-size: clamp(28px, 2.6vw, 38px);
+  letter-spacing: -0.03em;
+}
+.read-plate p {
+  max-width: 64ch;
+}
+.read-plate p + p,
+.read-plate p + .kept {
+  margin-top: 16px;
+}
+.read-plate details {
+  border-top: 1px solid var(--line);
+}
+.read-plate details:last-child {
+  border-bottom: 1px solid var(--line);
+}
+.read-plate summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+  min-height: 64px;
+  padding-block: 14px;
+  list-style: none;
+}
+.read-plate summary::-webkit-details-marker {
+  display: none;
+}
+/* A lamp that comes on when the answer is open. */
+.read-plate summary::after {
+  content: "";
+  flex: none;
+  width: 20px;
+  height: 20px;
+  border: 2px solid var(--ink);
+  border-radius: 50%;
+}
+.read-plate details[open] summary::after {
+  background: var(--ink);
+}
+.read-plate summary:hover h3 {
+  text-decoration: underline;
+  text-decoration-thickness: 2px;
+  text-underline-offset: 0.2em;
+}
+.read-plate details p {
+  padding-bottom: 28px;
+}
+.kept {
+  display: grid;
+  gap: 14px;
+  justify-items: start;
+  padding: 24px;
+  border-radius: 20px;
+  background: var(--field);
+}
+.kept ul {
+  display: grid;
+  gap: 6px;
+  padding-inline-start: 20px;
+  list-style: disc;
+}
+@media (max-width: 860px) {
+  .read {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .read-light {
+    position: relative;
+    height: auto;
+    min-height: 52svh;
+    justify-content: end;
+    padding: 104px var(--margin) 48px;
+  }
+  .read-light h1 {
+    font-size: clamp(42px, 12vw, 92px);
+  }
+  .read-plate {
+    position: relative;
+    gap: 56px;
+    margin-top: calc(-1 * var(--corner));
+    padding: 48px var(--margin) 72px;
+    border-radius: var(--corner) var(--corner) 0 0;
+  }
+  [dir="rtl"] .read-plate {
+    padding-inline: var(--margin);
+  }
+}
+
+/* An address that leads nowhere: all lamps are off but one. */
+.lost {
+  --lamp-1: var(--ground);
+  --lamp-3: var(--ground);
+  --lamp-4: var(--ground);
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 28px;
+  min-height: 86svh;
+  padding: 120px var(--margin) 80px;
+}
+.lost h1 {
+  max-width: 9ch;
+}
+.lost p {
+  font-size: 20px;
+  font-weight: 500;
+}
+.lost-ways {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}

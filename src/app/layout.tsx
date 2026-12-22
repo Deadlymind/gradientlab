@@ -1,58 +1,42 @@
-import { LanguageRuntime } from "./language";
 import type { Metadata, Viewport } from "next";
-import { Geist, Geist_Mono, Syne } from "next/font/google";
-import { ThemeProvider } from "@/components/site/theme-provider";
-import { Toaster } from "@/components/ui/sonner";
-import { TooltipProvider } from "@/components/ui/tooltip";
-import { siteConfig } from "@/lib/site";
+import { Onest, Red_Hat_Display, Red_Hat_Mono, Red_Hat_Text } from "next/font/google";
+import { Arrive } from "@/kit/Arrive";
+import { SCENE_CSS } from "@/light/scene";
+import { LanguageRuntime } from "./language";
+import { metaOf, site } from "./meta";
+import { Shell } from "./shell";
 import "./globals.css";
 
-const geistSans = Geist({ variable: "--font-geist-sans", subsets: ["latin"] });
-const geistMono = Geist_Mono({ variable: "--font-geist-mono", subsets: ["latin"] });
-const syne = Syne({ variable: "--font-syne", subsets: ["latin"] });
+const display = Red_Hat_Display({ subsets: ["latin"], display: "swap", variable: "--font-red-display" });
+const text = Red_Hat_Text({ subsets: ["latin"], display: "swap", variable: "--font-red-text" });
+// Only for code, so it does not hold up the page.
+const mono = Red_Hat_Mono({ subsets: ["latin"], display: "swap", preload: false, variable: "--font-red-mono" });
+// Red Hat has no Cyrillic and no Vietnamese letters. Browsers fetch this one only for a page that needs it.
+const onest = Onest({ subsets: ["cyrillic", "vietnamese"], display: "swap", preload: false, variable: "--font-onest" });
 
 export const metadata: Metadata = {
-  metadataBase: new URL(siteConfig.url),
-  title: {
-    default: `${siteConfig.name} — ${siteConfig.tagline}`,
-    template: `%s · ${siteConfig.name}`,
-  },
-  description: siteConfig.description,
-  keywords: siteConfig.keywords,
-  applicationName: siteConfig.name,
-  alternates: { canonical: "/" },
-  openGraph: {
-    type: "website",
-    siteName: siteConfig.name,
-    title: `${siteConfig.name} — ${siteConfig.tagline}`,
-    description: siteConfig.description,
-    url: "/",
-    images: [{ url: "/og.png", width: 1200, height: 630, alt: "GradientLab — free CSS gradient, shadow and glass generator" }],
-  },
-  twitter: {
-    card: "summary_large_image",
-    title: `${siteConfig.name} — ${siteConfig.tagline}`,
-    description: siteConfig.description,
-    images: ["/og.png"],
-  },
+  metadataBase: new URL(site.url),
+  ...metaOf("/", "GradientLab — Free CSS gradient, shadow and glass generator"),
+  keywords: [...site.keywords],
+  applicationName: site.name,
+  icons: { icon: [{ url: "/icon.svg", type: "image/svg+xml", sizes: "any" }], apple: "/icons/apple.png" },
   robots: { index: true, follow: true },
 };
 
 export const viewport: Viewport = {
   themeColor: [
-    { media: "(prefers-color-scheme: light)", color: "#fcfcfe" },
-    { media: "(prefers-color-scheme: dark)", color: "#0c0b12" },
+    { media: "(prefers-color-scheme: light)", color: "#ffffff" },
+    { media: "(prefers-color-scheme: dark)", color: "#1b1430" },
   ],
 };
 
-export default function RootLayout({ children }: LayoutProps<"/">) {
+export default function Layout({ children }: LayoutProps<"/">) {
   return (
-    <html lang="en" suppressHydrationWarning className={`${geistSans.variable} ${geistMono.variable} ${syne.variable} h-full antialiased`}>
-      <body className="flex min-h-full flex-col">
-        <ThemeProvider attribute="class" defaultTheme="system" enableSystem disableTransitionOnChange>
-          <TooltipProvider delayDuration={300}>{children}</TooltipProvider>
-          <Toaster position="bottom-center" richColors closeButton />
-        </ThemeProvider>
+    <html lang="en" className={`${display.variable} ${text.variable} ${mono.variable} ${onest.variable}`} suppressHydrationWarning>
+      <body>
+        <style dangerouslySetInnerHTML={{ __html: SCENE_CSS }} />
+        <Arrive />
+        <Shell>{children}</Shell>
         <LanguageRuntime />
       </body>
     </html>

@@ -1,176 +1,541 @@
-@import "tailwindcss";
-@import "tw-animate-css";
-@import "shadcn/tailwind.css";
-
-@custom-variant dark (&:is(.dark *));
-
-@theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
-  --font-heading: var(--font-syne), var(--font-geist-sans), sans-serif;
-  --color-sidebar-ring: var(--sidebar-ring);
-  --color-sidebar-border: var(--sidebar-border);
-  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
-  --color-sidebar-accent: var(--sidebar-accent);
-  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
-  --color-sidebar-primary: var(--sidebar-primary);
-  --color-sidebar-foreground: var(--sidebar-foreground);
-  --color-sidebar: var(--sidebar);
-  --color-chart-5: var(--chart-5);
-  --color-chart-4: var(--chart-4);
-  --color-chart-3: var(--chart-3);
-  --color-chart-2: var(--chart-2);
-  --color-chart-1: var(--chart-1);
-  --color-ring: var(--ring);
-  --color-input: var(--input);
-  --color-border: var(--border);
-  --color-destructive: var(--destructive);
-  --color-accent-foreground: var(--accent-foreground);
-  --color-accent: var(--accent);
-  --color-muted-foreground: var(--muted-foreground);
-  --color-muted: var(--muted);
-  --color-secondary-foreground: var(--secondary-foreground);
-  --color-secondary: var(--secondary);
-  --color-primary-foreground: var(--primary-foreground);
-  --color-primary: var(--primary);
-  --color-brand: var(--brand);
-  --color-brand-foreground: var(--brand-foreground);
-  --color-brand-soft: var(--brand-soft);
-  --color-popover-foreground: var(--popover-foreground);
-  --color-popover: var(--popover);
-  --color-card-foreground: var(--card-foreground);
-  --color-card: var(--card);
-  --radius-sm: calc(var(--radius) * 0.6);
-  --radius-md: calc(var(--radius) * 0.8);
-  --radius-lg: var(--radius);
-  --radius-xl: calc(var(--radius) * 1.4);
-  --radius-2xl: calc(var(--radius) * 1.8);
-  --radius-3xl: calc(var(--radius) * 2.2);
-  --radius-4xl: calc(var(--radius) * 2.6);
-}
-
+/*
+  Light is the material: a gradient fills the screen. Everything else is a plate, solid white by day and ink by
+  night, that lies against an edge of the window. A plate has no shadow and lets nothing through. Where it turns
+  a corner towards the light, the corner is wide and round.
+*/
 :root {
-  --background: oklch(1 0 0);
-  --foreground: oklch(0.145 0 0);
-  --card: oklch(1 0 0);
-  --card-foreground: oklch(0.145 0 0);
-  --popover: oklch(1 0 0);
-  --popover-foreground: oklch(0.145 0 0);
-  --primary: oklch(0.205 0 0);
-  --primary-foreground: oklch(0.985 0 0);
-  --brand: oklch(0.49 0.275 277);
-  --brand-foreground: oklch(0.99 0.01 285);
-  --brand-soft: oklch(0.955 0.03 285);
-  --spectrum: linear-gradient(120deg, #5b2bff 0%, #0a84ff 50%, #00a676 100%);
-  --secondary: oklch(0.97 0 0);
-  --secondary-foreground: oklch(0.205 0 0);
-  --muted: oklch(0.97 0 0);
-  --muted-foreground: oklch(0.556 0 0);
-  --accent: oklch(0.97 0 0);
-  --accent-foreground: oklch(0.205 0 0);
-  --destructive: oklch(0.577 0.245 27.325);
-  --border: oklch(0.922 0 0);
-  --input: oklch(0.922 0 0);
-  --ring: oklch(0.708 0 0);
-  --chart-1: oklch(0.87 0 0);
-  --chart-2: oklch(0.556 0 0);
-  --chart-3: oklch(0.439 0 0);
-  --chart-4: oklch(0.371 0 0);
-  --chart-5: oklch(0.269 0 0);
-  --radius: 0.625rem;
-  --sidebar: oklch(0.985 0 0);
-  --sidebar-foreground: oklch(0.145 0 0);
-  --sidebar-primary: oklch(0.205 0 0);
-  --sidebar-primary-foreground: oklch(0.985 0 0);
-  --sidebar-accent: oklch(0.97 0 0);
-  --sidebar-accent-foreground: oklch(0.205 0 0);
-  --sidebar-border: oklch(0.922 0 0);
-  --sidebar-ring: oklch(0.708 0 0);
-}
+  color-scheme: light;
+  --plate: #ffffff;
+  --ink: #1b1430;
+  --muted: #5b5375;
+  --line: #e2ddee;
+  --field: #f3f0fa;
+  --edge: #8c84a6;
+  --strong: #1b1430;
+  --on-strong: #ffffff;
+  --good: #0b6b44;
+  --bad: #b3123c;
 
+  --corner: 28px;
+  --margin: clamp(20px, 4vw, 64px);
+  /* "Loadout Script" only has Arabic, Bengali and Devanagari letters. */
+  --display: "Loadout Script", var(--font-red-display), system-ui, sans-serif;
+  --text: "Loadout Script", var(--font-red-text), system-ui, sans-serif;
+  --code: var(--font-red-mono), ui-monospace, Consolas, monospace;
+
+  --k-paper: var(--plate);
+  --k-ink: var(--ink);
+  --k-muted: var(--muted);
+  --k-line: var(--line);
+  --k-accent: var(--strong);
+  --k-on-accent: var(--on-strong);
+  --k-radius: 20px;
+  --k-font: var(--text);
+  --k-display: var(--display);
+}
 .dark {
-  --background: oklch(0.145 0 0);
-  --foreground: oklch(0.985 0 0);
-  --card: oklch(0.205 0 0);
-  --card-foreground: oklch(0.985 0 0);
-  --popover: oklch(0.205 0 0);
-  --popover-foreground: oklch(0.985 0 0);
-  --primary: oklch(0.922 0 0);
-  --primary-foreground: oklch(0.205 0 0);
-  --brand: oklch(0.72 0.17 285);
-  --brand-foreground: oklch(0.16 0.05 285);
-  --brand-soft: oklch(0.28 0.08 285);
-  --spectrum: linear-gradient(120deg, #9d8cff 0%, #38d0ff 50%, #b6ff3c 100%);
-  --secondary: oklch(0.269 0 0);
-  --secondary-foreground: oklch(0.985 0 0);
-  --muted: oklch(0.269 0 0);
-  --muted-foreground: oklch(0.708 0 0);
-  --accent: oklch(0.269 0 0);
-  --accent-foreground: oklch(0.985 0 0);
-  --destructive: oklch(0.704 0.191 22.216);
-  --border: oklch(1 0 0 / 10%);
-  --input: oklch(1 0 0 / 15%);
-  --ring: oklch(0.556 0 0);
-  --chart-1: oklch(0.87 0 0);
-  --chart-2: oklch(0.556 0 0);
-  --chart-3: oklch(0.439 0 0);
-  --chart-4: oklch(0.371 0 0);
-  --chart-5: oklch(0.269 0 0);
-  --sidebar: oklch(0.205 0 0);
-  --sidebar-foreground: oklch(0.985 0 0);
-  --sidebar-primary: oklch(0.488 0.243 264.376);
-  --sidebar-primary-foreground: oklch(0.985 0 0);
-  --sidebar-accent: oklch(0.269 0 0);
-  --sidebar-accent-foreground: oklch(0.985 0 0);
-  --sidebar-border: oklch(1 0 0 / 10%);
-  --sidebar-ring: oklch(0.556 0 0);
+  color-scheme: dark;
+  --plate: #1b1430;
+  --ink: #f5f1ff;
+  --muted: #b6accf;
+  --line: #3a2f57;
+  --field: #291f47;
+  --edge: #7d71a3;
+  --strong: #f5f1ff;
+  --on-strong: #1b1430;
+  --good: #7fe3b0;
+  --bad: #ff9db0;
+}
+:root:is(:lang(ru), :lang(uk), :lang(vi)) {
+  --display: var(--font-onest), system-ui, sans-serif;
+  --text: var(--font-onest), system-ui, sans-serif;
 }
 
-@layer base {
-  * {
-    @apply border-border outline-ring/50;
-  }
-  body {
-    @apply bg-background text-foreground;
-  }
-  button:not(:disabled), [role="button"]:not(:disabled) {
-    cursor: pointer;
-  }
-  html {
-    @apply font-sans;
-  }
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
 }
-@layer utilities {
-  /* Dot grid, like lab graph paper. */
-  .bg-dots {
-    background-image: radial-gradient(color-mix(in oklch, var(--foreground) 16%, transparent) 1px, transparent 1px);
-    background-size: 18px 18px;
-  }
-  /* Checkerboard shown behind transparent colours. */
-  .bg-checker {
-    background-color: var(--background);
-    background-image: repeating-conic-gradient(color-mix(in oklch, var(--foreground) 10%, transparent) 0% 25%, transparent 0% 50%);
-    background-size: 14px 14px;
-  }
-  /* The brand spectrum: ultraviolet to cyan to lime. */
-  .bg-spectrum {
-    background-image: linear-gradient(120deg, #5b2bff 0%, #00c2ff 55%, #b6ff3c 100%);
-  }
-  .text-spectrum {
-    background-image: var(--spectrum);
-    -webkit-background-clip: text;
-    background-clip: text;
-    color: transparent;
-  }
-  .tabular {
-    font-variant-numeric: tabular-nums;
-  }
+* {
+  margin: 0;
+}
+html {
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+body {
+  min-height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  background: var(--plate);
+  color: var(--ink);
+  font: 400 17px/1.5 var(--text);
+  -webkit-font-smoothing: antialiased;
+}
+main {
+  flex: 1;
+  outline: 0;
+}
+img,
+svg,
+canvas {
+  display: block;
+  max-width: 100%;
+}
+button,
+input,
+select,
+textarea {
+  font: inherit;
+  letter-spacing: inherit;
+  color: inherit;
+}
+button {
+  padding: 0;
+  border: 0;
+  background: none;
+  text-align: inherit;
+}
+button:not(:disabled),
+summary,
+label:has(input:not(:disabled)),
+select {
+  cursor: pointer;
+}
+:disabled {
+  cursor: not-allowed;
+}
+a {
+  color: inherit;
+  text-underline-offset: 0.2em;
+  text-decoration-thickness: 0.08em;
+}
+ul,
+ol {
+  padding: 0;
+  list-style: none;
+}
+fieldset {
+  min-width: 0;
+  padding: 0;
+  border: 0;
+}
+legend {
+  padding: 0;
+}
+h1,
+h2,
+h3 {
+  font-family: var(--display);
+  font-weight: 900;
+  text-wrap: balance;
+  overflow-wrap: break-word;
+}
+h1 {
+  font-size: clamp(52px, 9.6vw, 168px);
+  line-height: 0.88;
+  letter-spacing: -0.055em;
+}
+h2 {
+  font-size: clamp(38px, 6vw, 92px);
+  line-height: 0.94;
+  letter-spacing: -0.045em;
+}
+h3 {
+  font-size: 22px;
+  line-height: 1.15;
+  letter-spacing: -0.02em;
+}
+p {
+  text-wrap: pretty;
+}
+:focus-visible {
+  outline: 3px solid var(--ink);
+  outline-offset: 2px;
+  box-shadow: 0 0 0 2px var(--plate);
+}
+::selection {
+  background: var(--strong);
+  color: var(--on-strong);
 }
 
-@layer base {
-  h1, h2, h3 {
-    font-family: var(--font-heading);
+/* Header: two corners of the frame around the window. */
+.top {
+  position: absolute;
+  inset: 0 0 auto;
+  z-index: 20;
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  pointer-events: none;
+}
+.top-tab {
+  position: relative;
+  display: flex;
+  align-items: center;
+  height: 64px;
+  background: var(--plate);
+  color: var(--ink);
+  pointer-events: auto;
+}
+.top-start {
+  gap: 8px;
+  padding-inline: var(--margin) 20px;
+  border-end-end-radius: var(--corner);
+}
+.top-end {
+  gap: 2px;
+  padding-inline: 18px calc(var(--margin) - 10px);
+  border-end-start-radius: var(--corner);
+}
+/* The frame runs on into the edge of the window without a hard corner. */
+.top-tab::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  width: 20px;
+  height: 20px;
+  background: radial-gradient(circle at 100% 100%, transparent 19.5px, var(--plate) 20px);
+  pointer-events: none;
+}
+.top-start::after {
+  inset-inline-start: 100%;
+}
+.top-end::after {
+  inset-inline-end: 100%;
+  transform: scaleX(-1);
+}
+[dir="rtl"] .top-start::after {
+  transform: scaleX(-1);
+}
+[dir="rtl"] .top-end::after {
+  transform: none;
+}
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  margin-inline-end: 14px;
+  font: 800 21px/1 var(--display);
+  letter-spacing: -0.03em;
+  text-decoration: none;
+  white-space: nowrap;
+}
+.top-pages {
+  display: flex;
+  gap: 4px;
+}
+.top-pages a,
+.bottom a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  font-weight: 500;
+  text-decoration: none;
+}
+.top-pages a {
+  padding-inline: 12px;
+  font-size: 16px;
+}
+.top-pages a:hover,
+.bottom a:hover,
+.top-pages a[aria-current] {
+  text-decoration: underline;
+}
+.icon-button,
+.top .ld-lang,
+.top .k-loadout {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  min-width: 44px;
+  height: 44px;
+  border-radius: 12px;
+}
+.top .ld-lang {
+  display: inline-flex;
+  padding: 0 8px;
+  font: 600 14px/1 var(--text);
+}
+.icon-button:hover:not(:disabled),
+.top .ld-lang:hover,
+.top .k-loadout:hover {
+  background: var(--field);
+}
+.page-menu-button {
+  display: none;
+}
+.dark .only-light,
+:root:not(.dark) .only-dark {
+  display: none;
+}
+.menu {
+  position: fixed;
+  inset: 72px 12px auto auto;
+  min-width: 200px;
+  padding: 8px;
+  border: 1px solid var(--line);
+  border-radius: 20px;
+  background: var(--plate);
+  color: var(--ink);
+}
+[dir="rtl"] .menu {
+  inset: 72px auto auto 12px;
+}
+.menu :is(button, a) {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 46px;
+  padding: 6px 12px;
+  border-radius: 12px;
+  font-weight: 500;
+  text-decoration: none;
+}
+.menu :is(button, a):hover,
+.menu [aria-pressed="true"],
+.menu [aria-current] {
+  background: var(--field);
+}
+.skip {
+  position: fixed;
+  z-index: 60;
+  top: 8px;
+  left: 50%;
+  padding: 12px 20px;
+  border-radius: 12px;
+  background: var(--strong);
+  color: var(--on-strong);
+  font-weight: 600;
+  transform: translate(-50%, -80px);
+}
+.skip:focus {
+  transform: translate(-50%, 0);
+}
+
+.bottom {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 40px;
+  padding: 28px var(--margin);
+  background: var(--plate);
+}
+.bottom-promise {
+  font: 800 20px/1.2 var(--display);
+  letter-spacing: -0.02em;
+}
+.bottom nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 26px;
+}
+
+/* Things to press. The dark one is what most people came for, and there is one of it at a time. */
+.btn,
+.btn-quiet {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  min-height: 48px;
+  padding: 10px 20px;
+  border-radius: 14px;
+  background: var(--strong);
+  color: var(--on-strong);
+  font-weight: 600;
+  line-height: 1.2;
+  text-align: center;
+  text-decoration: none;
+  transition: background-color 0.15s;
+}
+.btn svg,
+.btn-quiet svg {
+  flex: none;
+}
+.btn:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--strong) 84%, var(--plate));
+}
+.btn-quiet {
+  background: var(--field);
+  color: var(--ink);
+}
+.btn-quiet:hover:not(:disabled) {
+  background: var(--line);
+}
+.btn:disabled,
+.btn-quiet:disabled {
+  background: var(--field);
+  color: var(--muted);
+}
+
+/* One of a few. */
+.seg {
+  display: inline-flex;
+  gap: 2px;
+  padding: 3px;
+  border-radius: 14px;
+  background: var(--field);
+}
+.seg label {
+  position: relative;
+  display: inline-flex;
+  flex: 1;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 38px;
+  padding: 6px 14px;
+  border-radius: 11px;
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.15;
+  text-align: center;
+}
+.seg input {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+.seg label:hover {
+  background: var(--line);
+}
+.seg label:has(:checked) {
+  background: var(--strong);
+  color: var(--on-strong);
+}
+.seg label:has(:focus-visible) {
+  outline: 3px solid var(--ink);
+  outline-offset: 2px;
+}
+
+/*
+  A lamp: a point of light that can be moved. A white and an ink ring keep it visible on any colour.
+  The place is given in --x and --y.
+*/
+.lamp {
+  position: absolute;
+  z-index: 3;
+  left: var(--x);
+  top: var(--y);
+  display: grid;
+  place-items: center;
+  width: 52px;
+  height: 52px;
+  margin: -26px 0 0 -26px;
+  border: 4px solid #ffffff;
+  border-radius: 50%;
+  outline: 2px solid #1b1430;
+  background: var(--lamp);
+  color: var(--on-lamp, #1b1430);
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.lamp:active {
+  cursor: grabbing;
+}
+.lamp:hover {
+  outline-width: 4px;
+}
+.lamp:focus-visible {
+  outline: 5px solid #1b1430;
+  outline-offset: 0;
+  box-shadow: 0 0 0 9px #ffffff;
+}
+
+.code {
+  overflow: auto;
+  font: 400 13.5px/1.6 var(--code);
+  white-space: pre;
+  tab-size: 2;
+  text-align: left;
+}
+.sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+@media (max-width: 860px) {
+  .top-pages {
+    display: none;
+  }
+  .page-menu-button {
+    display: inline-grid;
+  }
+  .top-tab {
+    height: 56px;
+  }
+  .top-start {
+    padding-inline: 16px 14px;
+    border-end-end-radius: 22px;
+  }
+  .top-end {
+    padding-inline: 8px 6px;
+    border-end-start-radius: 22px;
+  }
+  .brand {
+    gap: 8px;
+    margin: 0;
+    font-size: 18px;
+  }
+  .brand img {
+    width: 28px;
+    height: 28px;
+  }
+  .menu {
+    inset-block-start: 64px;
+  }
+  .bottom {
+    padding-block: 32px;
+  }
+}
+@media (max-width: 400px) {
+  .top-start {
+    padding-inline: 12px 8px;
+  }
+  .top-end {
+    gap: 0;
+    padding-inline: 4px 2px;
+  }
+  .brand {
+    font-size: 16px;
+  }
+  .top :is(.icon-button, .ld-lang, .k-loadout) {
+    min-width: 40px;
+    width: 40px;
+    padding: 0;
+  }
+}
+@media (max-width: 340px) {
+  .brand {
+    gap: 6px;
+    font-size: 14px;
+  }
+  .top :is(.icon-button, .ld-lang, .k-loadout) {
+    min-width: 36px;
+    width: 36px;
+  }
+  .top-tab::after {
+    display: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
   }
 }

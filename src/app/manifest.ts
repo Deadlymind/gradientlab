@@ -1,17 +1,16 @@
-import type { MetadataRoute } from "next";
-import { siteConfig } from "@/lib/site";
+import { appManifest } from "@/kit/manifest";
 
 export const dynamic = "force-static";
 
-export default function manifest(): MetadataRoute.Manifest {
-  return {
-    name: `${siteConfig.name} — ${siteConfig.tagline}`,
-    short_name: siteConfig.name,
-    description: siteConfig.description,
-    start_url: "/lab/",
-    display: "standalone",
-    background_color: "#ffffff",
-    theme_color: "#5b2bff",
-    icons: [{ src: "/icon.svg", sizes: "any", type: "image/svg+xml" }],
-  };
+export default function manifest() {
+  return appManifest("gradientlab", {
+    description: "Build gradients, meshes, shadows and glass panels by hand and copy the CSS. Nothing leaves your device.",
+    themeColor: "#1b1430",
+    backgroundColor: "#1b1430",
+    shortcuts: [
+      { name: "Gradient", url: "/lab/?tool=gradient" },
+      { name: "Mesh", url: "/lab/?tool=mesh" },
+      { name: "Box shadow", url: "/lab/?tool=shadow" },
+    ],
+  });
 }
