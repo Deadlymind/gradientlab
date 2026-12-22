@@ -4,7 +4,6 @@
 */
 :root:has(.lab) {
   /* On the free side of the light: a plate stands on the other one. */
-  --k-toast-align: start;
   --k-toast-bottom: calc(var(--bar, 158px) + 14px);
 }
 .lab {
@@ -1328,13 +1327,10 @@ html:not([lang="en"]) :is(.starts, .corner-tools) .door {
 */
 @media (min-width: 961px) {
   .lab[data-drawer="code"] .plates {
-    height: max(520px, 60%);
   }
   .lab[data-drawer="saved"] .plates {
-    height: max(600px, 66%);
   }
   .lab[data-drawer="paste"] .plates {
-    height: max(680px, 66%);
   }
   .plate:is(.plate-code, .plate-saved) {
     display: flex;
