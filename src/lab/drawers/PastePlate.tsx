@@ -1,7 +1,7 @@
 "use client";
 import { useState } from "react";
 import { asNew } from "@/engine/state";
-import { plural } from "@/i18n";
+import { plural, t } from "@/i18n";
 import { toast } from "@/kit";
 import { Choice } from "@/ui/fields";
 import { useLocale } from "@/use-locale";
@@ -24,20 +24,20 @@ const TARGETS: { value: Target; label: string }[] = [
   { value: "text", label: "Text shadow" },
 ];
 
-const found = ({ kind, count }: Pasted) =>
-  kind === "gradient"
-    ? plural(count, "Parsed {count} gradient layer", "Parsed {count} gradient layers")
-    : kind === "box"
-      ? plural(count, "Parsed {count} box-shadow layer", "Parsed {count} box-shadow layers")
-      : plural(count, "Parsed {count} text-shadow layer", "Parsed {count} text-shadow layers");
+const found = ({ kind, count }: Pasted) => {
+  if (kind === "mesh") return plural(count, "Parsed a mesh with {count} lamp", "Parsed a mesh with {count} lamps");
+  if (kind === "gradient") return plural(count, "Parsed {count} gradient layer", "Parsed {count} gradient layers");
+  if (kind === "box") return plural(count, "Parsed {count} box-shadow layer", "Parsed {count} box-shadow layers");
+  return plural(count, "Parsed {count} text-shadow layer", "Parsed {count} text-shadow layers");
+};
 
-export function PastePlate({ first }: { first: string }) {
+export function PastePlate({ first, cut }: { first: string; /** There was more of it than the lab reads. */ cut: boolean }) {
   useLocale();
   const { change, open, setSide } = useLab();
   const [text, setText] = useState(first);
   const [target, setTarget] = useState<Target>("auto");
   const [problem, setProblem] = useState<string | null>(null);
-  const [warnings, setWarnings] = useState<readonly string[]>([]);
+  const [warnings, setWarnings] = useState<readonly string[]>(cut ? [t("This file is very long, so only its beginning was read.")] : []);
   const apply = () => {
     const pasted = readCss(text, target);
     if ("error" in pasted) {

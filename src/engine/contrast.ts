@@ -79,5 +79,8 @@ export function veilFor(color: string, below: Below, wanted = AA): Veil | null {
   return null;
 }
 
+/** Rounded down, so that nobody reads "4.5" where 4.46 is too little. */
+export const shownRatio = (contrast: number): string => (Math.floor(contrast * 10) / 10).toFixed(1);
+
 /** The levels of WCAG 2. Large text is 24 px, or 18.7 px and bold. */
 export const levelOf = (contrast: number): "AAA" | "AA" | "AA large" | "Fail" => (contrast >= 7 ? "AAA" : contrast >= AA ? "AA" : contrast >= 3 ? "AA large" : "Fail");

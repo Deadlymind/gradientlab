@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useTheme } from "next-themes";
 import { type CSSProperties, useMemo, useRef, useState } from "react";
-import { coloursBelow, joined, mostReadable } from "@/engine/contrast";
+import { coloursBelow, joined, mostReadable, shownRatio } from "@/engine/contrast";
 import { meshLayers } from "@/engine/designs";
 import { MOMENTS, meshAt, meshMotionCss, writeMesh } from "@/engine/motion";
 import { getOutput } from "@/engine/output";
@@ -21,7 +21,7 @@ import { type Ground, useFloor } from "./use-floor";
 
 const EMPTY = defaultState();
 /** Until the real place of the words is measured. */
-const FIRST: Omit<Ground, "taken"> = { width: 1440, height: 900, words: { left: 4, top: 10, width: 84, height: 45 } };
+const FIRST: Omit<Ground, "taken"> = { width: 1440, height: 900, words: [{ left: 4, top: 10, width: 84, height: 45 }] };
 
 export function Hero() {
   useLocale();
@@ -55,10 +55,10 @@ export function Hero() {
 
   // What the words lie on, and which colour reads best there.
   const best = useMemo(() => {
-    const { width, height, words: area } = ground ?? FIRST;
+    const { width, height, words: areas } = ground ?? FIRST;
     // While the light moves, the worst moment counts.
     const lights = design.motion.on ? MOMENTS.map((at) => meshAt(design, at)) : [design];
-    return mostReadable(["#1b1430", "#ffffff"], joined(lights.map((light) => coloursBelow(meshLayers(light), light.base, width, height, area))));
+    return mostReadable(["#1b1430", "#ffffff"], joined(lights.flatMap((light) => areas.map((area) => coloursBelow(meshLayers(light), light.base, width, height, area, 24, 6)))));
   }, [design, ground]);
 
   /** Takes the lamps where the movement has brought them, so that the one below the finger stays there. */
@@ -88,7 +88,7 @@ export function Hero() {
         </h1>
         <div className="hero-text">
           <p>Four lamps light this page. Drag one and the CSS follows.</p>
-          <p className="hero-measure">{t("The headline has a contrast of {ratio}:1, measured on the colours below it.", { ratio: best.contrast.toFixed(1) })}</p>
+          <p className="hero-measure">{t("These words have a contrast of at least {ratio}:1, measured on the colours below them.", { ratio: shownRatio(best.contrast) })}</p>
         </div>
       </div>
       {places.map(({ x, y }, i) => (

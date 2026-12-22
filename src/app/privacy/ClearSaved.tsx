@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { mergeSaved } from "@/engine/saved";
 import { forgetOldState } from "@/engine/state";
 import { plural, t } from "@/i18n";
 import { asideOf, readKey, removeKeys, toast, writeKeys } from "@/kit";
@@ -57,7 +58,8 @@ export function ClearSaved() {
       action: {
         label: "Undo",
         onClick: () => {
-          void changeShelf(() => before.list);
+          // Something may have been saved in another tab since then.
+          void changeShelf((now) => mergeSaved(now, before.list).list);
           if (before.work.last) localStorage.setItem(LAST, before.work.last);
           void writeKeys(before.work.drafts).then(
             () => setWork(before.work),

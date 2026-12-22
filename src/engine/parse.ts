@@ -1,59 +1,11 @@
 import { t } from "@/i18n";
 import { parseColor, round } from "./color";
+import { MAX_BLOBS, type MeshBlob, makeBlob } from "./designs";
+import type { Veil } from "./finish";
 import { type FlatStop, type GradientLayer, type GradientType, HUES, MAX_LAYERS, MAX_STOPS, RADIAL_SIZES, type RadialSize, SPACES, colorAt, makeLayer, makeStop, uid } from "./gradient";
+import { type Found, findDeclaration, inside, plainName, splitTopLevel } from "./sheet";
 import { thinned } from "./stops";
 import type { Hue, Space } from "./color";
-
-/** Splits on a separator that is not inside parentheses. */
-export function splitTopLevel(input: string, separator: "," | " "): string[] {
-  const parts: string[] = [];
-  let depth = 0;
-  let current = "";
-  for (const ch of input) {
-    if (ch === "(") depth++;
-    else if (ch === ")") depth = Math.max(0, depth - 1);
-    const isSep = separator === "," ? ch === "," : /\s/.test(ch);
-    if (isSep && depth === 0) {
-      if (current.trim()) parts.push(current.trim());
-      current = "";
-    } else current += ch;
-  }
-  if (current.trim()) parts.push(current.trim());
-  return parts;
-}
-
-/** Puts the fallback in the place of a variable, because the page that knows its value is somewhere else. */
-function withoutVariables(value: string, warnings: string[]): string {
-  let rest = value;
-  for (let from = 0; ; ) {
-    const at = rest.toLowerCase().indexOf("var(", from);
-    if (at < 0) return rest;
-    let end = at + 4;
-    for (let depth = 1; end < rest.length && depth > 0; end++) depth += rest[end] === "(" ? 1 : rest[end] === ")" ? -1 : 0;
-    const [name, ...fallback] = splitTopLevel(rest.slice(at + 4, end - 1), ",");
-    if (!fallback.length) {
-      from = end;
-      continue;
-    }
-    warnings.push(t("“{name}” is not known here, so its fallback was used.", { name }));
-    rest = rest.slice(0, at) + fallback.join(", ") + rest.slice(end);
-    from = at;
-  }
-}
-
-/** Strips comments, a leading `property:` and a trailing `;` or `!important`. Returns the property name too. */
-function unwrap(input: string, pick: RegExp): { property: string; value: string } {
-  const clean = input.replace(/\/\*[\s\S]*?\*\//g, " ").trim();
-  const declarations = clean.split(/;(?![^()]*\))/).map((d) => d.trim()).filter(Boolean);
-  // In a block of prefixed fallbacks the standard declaration wins, and the last one as in CSS.
-  const hits = declarations.filter((d) => pick.test(d));
-  const standard = hits.filter((d) => !/(^|[\s:,(])-(webkit|moz|o|ms)-|progid:/i.test(d));
-  const chosen = standard[standard.length - 1] ?? hits[hits.length - 1] ?? declarations[0] ?? "";
-  const body = chosen.replace(/^[^{]*\{/, "").replace(/\}\s*$/, "").trim();
-  const match = /^(-{0,2}[a-z][a-z0-9-]*)\s*:\s*([\s\S]+)$/i.exec(body);
-  const value = (match ? match[2] : body).replace(/!important\s*$/i, "").trim();
-  return { property: match ? match[1].toLowerCase() : "", value };
-}
 
 const ANGLE = /^([+-]?[\d.]+)(deg|turn|rad|grad)$/i;
 
@@ -300,44 +252,148 @@ function parseLayer(type: GradientType, repeating: boolean, body: string, warnin
   return layer;
 }
 
-/** Reads a `background` / `background-image` value made of one or more CSS gradients. */
-export function parseGradient(input: string): ParsedGradient | null {
-  const warnings: string[] = [];
-  const value = withoutVariables(unwrap(input, /gradient\(/i).value, warnings);
+// --- Whole gradients ------------------------------------------------------------------------
+
+type Flat = { hex: string; alpha: number };
+const GRADIENT = /(repeating-)?(linear|radial|conic)-gradient\(/i;
+
+const says = (value: string, pattern: RegExp) => splitTopLevel(value, ",").every((one) => pattern.test(one));
+/** A gradient fills its box anyway. */
+const fills = (value: string) => says(value, /^(auto|cover|contain|100%)(\s+(auto|100%))?$/i);
+const rests = (value: string) => !/(^|[\s,])[+-]?[\d.]*[1-9][\d.]*(px|r?em|ch|pt|cm|mm|in|v\w+)\b/i.test(value);
+const none = (value: string) => says(value, /^(none|normal|initial|unset)\b/i);
+/** What else in a rule changes how a gradient looks, and when it says nothing after all. The lab has none of it. */
+const BESIDE: Record<string, (value: string) => boolean> = {
+  "background-size": fills,
+  "background-position": rests,
+  "background-blend-mode": none,
+  "background-clip": (value) => !/\btext\b/i.test(value),
+  "clip-path": none,
+  "border-radius": (value) => !value.includes("/"),
+  animation: none,
+  "animation-name": none,
+  filter: (value) => none(value) || /progid:|alpha\(/i.test(value),
+  opacity: (value) => parseFloat(value) >= (value.endsWith("%") ? 100 : 1),
+  "mix-blend-mode": none,
+  "box-shadow": none,
+  "text-shadow": none,
+};
+
+/** The words of a `background` shorthand around the picture: a colour, and where and how large the picture is. */
+function readShorthand(words: string, left: Set<string>): Flat | null {
+  // A slash inside a colour is about its opacity.
+  const [place, size] = words.replace(/\((?:[^()]|\([^()]*\))*\)/g, "()").split("/");
+  if (size && !fills(/^\s*\S+(\s+(auto|[\d.]+\S*))?/i.exec(size)?.[0].trim() ?? "auto")) left.add("background-size");
+  if (!rests(place)) left.add("background-position");
+  for (const word of splitTopLevel(words, " ")) {
+    const colour = parseColor(word);
+    if (colour) return colour;
+  }
+  return null;
+}
+
+/** All gradients of the declaration that counts, the flat colour below them, and what the lab does not take over. */
+function readLayers(input: string): { layers: GradientLayer[]; ground: Flat | null; warnings: string[] } | null {
+  const found = findDeclaration(input, (one) => GRADIENT.test(one.value));
+  if (!found) return null;
+  const warnings = [...found.warnings];
   const layers: GradientLayer[] = [];
-  for (const part of splitTopLevel(value, ",")) {
-    // Find the gradient function and its matching bracket, so the rest of a `background` shorthand
-    // (no-repeat, fixed, center / cover, a colour) does not hide it.
-    const open = /(repeating-)?(linear|radial|conic)-gradient\(/i.exec(part);
+  const left = new Set<string>();
+  let ground: Flat | null = null;
+  let more = found.more;
+  const parts = splitTopLevel(found.value, ",");
+  for (const [index, part] of parts.entries()) {
+    // The rest of a `background` shorthand (no-repeat, fixed, center / cover, a colour) stands around the gradient.
+    const open = GRADIENT.exec(part);
+    const last = index === parts.length - 1;
     if (!open) {
-      if (part) warnings.push(t("\"{part}\" is not a gradient and was skipped.", { part: part.length > 40 ? `${part.slice(0, 40)}…` : part }));
+      const colour = last ? readShorthand(part, left) : null;
+      ground = colour ?? ground;
+      if (!colour || /\b(url|image|image-set|cross-fade|element|paint)\(/i.test(part)) warnings.push(t("\"{part}\" is not a gradient and was skipped.", { part: part.length > 40 ? `${part.slice(0, 40)}…` : part }));
       continue;
     }
+    const before = part.slice(0, open.index);
     const start = open.index + open[0].length;
-    let end = start;
-    let depth = 1;
-    while (end < part.length && depth > 0) {
-      const ch = part[end++];
-      if (ch === "(") depth++;
-      else if (ch === ")") depth--;
-    }
-    const prefixed = /-(webkit|moz|o|ms)-$/i.test(part.slice(0, open.index));
-    const layer = parseLayer(open[2].toLowerCase() as GradientType, Boolean(open[1]), part.slice(start, depth === 0 ? end - 1 : end), warnings, prefixed);
+    const body = inside(part, start);
+    const after = part.slice(start + body.length + 1);
+    const layer = parseLayer(open[2].toLowerCase() as GradientType, Boolean(open[1]), body, warnings, /-(webkit|moz|o|ms)-$/i.test(before));
     if (layer) layers.push(layer);
+    // Two pictures in one place: a comma or a semicolon is missing between them.
+    if (GRADIENT.test(after)) more = true;
+    else ground = (last ? readShorthand(`${before} ${after}`, left) : null) ?? ground;
   }
-  if (layers.length > MAX_LAYERS) warnings.push(t("Only the first {count} layers were taken. More do not fit.", { count: MAX_LAYERS }));
-  return layers.length ? { layers: layers.slice(0, MAX_LAYERS), warnings } : null;
+  if (!layers.length) return null;
+
+  const { rule, at, property } = found;
+  if (plainName(property).startsWith("background")) {
+    // A `background` takes back every colour that was set before it.
+    const beside = rule.findLast((one, index) => one.property === "background-color" && (property !== "background" || index > at));
+    const colour = beside && parseColor(beside.value);
+    if (beside && !colour) warnings.push(t("Could not read the colour \"{color}\".", { color: beside.value }));
+    ground = colour ?? ground;
+  }
+  for (const [name, harmless] of Object.entries(BESIDE)) {
+    const beside = rule.findLast((one) => plainName(one.property) === name);
+    if (beside && !harmless(beside.value)) left.add(name);
+  }
+  if (left.size) warnings.push(t("Left out, so it may look different here: {list}", { list: [...left].join(", ") }));
+  if (more) warnings.push(t("There is more than one gradient in this code. The first one was taken."));
+  return { layers, ground, warnings };
 }
+
+/** Reads a `background` / `background-image` value made of one or more CSS gradients. */
+export function parseGradient(input: string): ParsedGradient | null {
+  const read = readLayers(input);
+  if (!read) return null;
+  const { ground, warnings } = read;
+  let { layers } = read;
+  // A colour below them only shows where all of them let light through.
+  if (ground?.alpha && layers.every((layer) => layer.stops.some((stop) => stop.alpha < 1))) layers = [...layers, makeLayer({ stops: [makeStop(ground.hex, 0, ground.alpha), makeStop(ground.hex, 100, ground.alpha)] })];
+  if (layers.length > MAX_LAYERS) warnings.push(t("Only the first {count} layers were taken. More do not fit.", { count: MAX_LAYERS }));
+  return { layers: layers.slice(0, MAX_LAYERS), warnings };
+}
+
+export type ParsedMesh = { base: string; blobs: MeshBlob[]; veil: Veil | null; warnings: string[] };
+
+const isFlat = ({ stops }: GradientLayer) => stops.every((stop) => stop.color === stops[0].color && stop.alpha === stops[0].alpha);
+/** A light that fades from its colour to nothing, as `meshLayers` writes it. */
+const isLamp = ({ type, repeating, shape, size, space, unit, scale, x, y, stops }: GradientLayer) =>
+  type === "radial" && !repeating && shape === "ellipse" && size === "farthest-corner" && space === "srgb" && unit === "%" && scale === 100 && x >= -20 && x <= 120 && y >= -20 && y <= 120 && stops.length === 2 && stops[0].pos === 0 && stops[1].alpha === 0 && stops[1].pos >= 10;
+
+/** Reads the code of a mesh: lamps that fade out over one flat colour. Null when it is anything else. */
+export function parseMesh(input: string): ParsedMesh | null {
+  const read = readLayers(input);
+  const ground = read?.ground;
+  if (!read || ground?.alpha !== 1) return null;
+  const { layers, warnings } = read;
+  const veiled = layers[0].type === "linear" && isFlat(layers[0]);
+  const lamps = veiled ? layers.slice(1) : layers;
+  if (lamps.length < 2 || lamps.length > MAX_BLOBS || !lamps.every(isLamp)) return null;
+  return {
+    base: ground.hex,
+    blobs: lamps.map(({ x, y, stops: [light, dark] }) => makeBlob(light.color, x, y, dark.pos, light.alpha)),
+    veil: veiled ? { color: layers[0].stops[0].color, alpha: layers[0].stops[0].alpha } : null,
+    warnings,
+  };
+}
+
+// --- Shadows --------------------------------------------------------------------------------
 
 export type ParsedShadow = { x: number; y: number; blur: number; spread: number; color: string; alpha: number; inset: boolean; id: string };
 export type ParsedShadows = { kind: "box" | "text"; shadows: ParsedShadow[]; warnings: string[] };
 
+/** The property `wanted` first, then any shadow, then whatever the text begins with. */
+function findShadow(input: string, wanted?: "box" | "text"): Found | null {
+  const own = wanted === "text" ? /text-?shadow$/ : /box-?shadow$/;
+  return (wanted ? findDeclaration(input, ({ property }) => own.test(property)) : null) ?? findDeclaration(input, ({ property }) => /shadow$/.test(property)) ?? findDeclaration(input, () => true);
+}
+
 /** Reads a `box-shadow` or `text-shadow` value. */
-export function parseShadows(input: string): ParsedShadows | null {
-  const { property, value: written } = unwrap(input, /shadow\s*:/i);
-  if (!written || /gradient\(/i.test(written)) return null;
-  const warnings: string[] = [];
-  const value = withoutVariables(written, warnings);
+export function parseShadows(input: string, wanted?: "box" | "text"): ParsedShadows | null {
+  const found = findShadow(input, wanted);
+  if (!found || /gradient\(/i.test(found.value)) return null;
+  const { property, value } = found;
+  const warnings = [...found.warnings];
   const shadows: ParsedShadow[] = [];
   for (const part of splitTopLevel(value, ",")) {
     const lengths: number[] = [];
@@ -361,6 +417,6 @@ export function parseShadows(input: string): ParsedShadows | null {
     shadows.push({ id: uid(), x: lengths[0], y: lengths[1], blur: Math.max(0, lengths[2] ?? 0), spread: lengths[3] ?? 0, color: color.hex, alpha: color.alpha, inset });
   }
   if (shadows.length === 0) return null;
-  const kind = property === "text-shadow" ? "text" : "box";
-  return { kind, shadows, warnings };
+  if (found.more) warnings.push(t("There is more than one set of shadows in this code. The first one was taken."));
+  return { kind: /text-?shadow$/.test(property) ? "text" : "box", shadows, warnings };
 }

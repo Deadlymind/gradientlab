@@ -2,7 +2,7 @@
 // What a gradient and a mesh can have on top of their colours: movement, grain, and a headline to test them with.
 import { Pause, Play } from "lucide-react";
 import { type CSSProperties, useSyncExternalStore } from "react";
-import { AA, levelOf, veilFor, worstContrast, WHOLE } from "@/engine/contrast";
+import { AA, levelOf, shownRatio, veilFor, worstContrast, WHOLE } from "@/engine/contrast";
 import { MOTION_EASES, type MotionLoop, moves } from "@/engine/finish";
 import { withMovement } from "@/engine/motion";
 import { CHECK_LABEL, type TextCheck } from "@/engine/state";
@@ -118,7 +118,7 @@ function Level({ contrast }: { contrast: number }) {
   const level = levelOf(contrast);
   return (
     <span className="level" data-level={level}>
-      <span translate="no">{(Math.floor(contrast * 10) / 10).toFixed(1)}:1</span> <b>{LEVELS[level]}</b>
+      <span translate="no">{shownRatio(contrast)}:1</span> <b>{LEVELS[level]}</b>
     </span>
   );
 }

@@ -45,6 +45,9 @@ const PARTS: Record<ToolId, { stage: ReactNode; bar: ReactNode; panel: ReactNode
 };
 const COPIED: Record<Format, string> = { css: "CSS copied", vars: "Variables copied", tailwind: "Tailwind copied", svg: "SVG copied" };
 
+/** So many characters of a style sheet are read. */
+const LONGEST_CSS = 200_000;
+
 /** The design that is open. A sample text goes out as it stands on the screen. */
 const openDesign = (state: LabState): ToolData =>
   state.tool === "text" && state.text.sample ? { tool: "text", data: { ...state.text, text: t(SAMPLE_LABEL), sample: false } } : ({ tool: state.tool, data: state[state.tool] } as ToolData);
@@ -71,7 +74,7 @@ export function Lab() {
   const format = useFormat();
   const [headline, measured] = useState<HeadlineSize>({ wide: 60, high: 12, width: 1072, height: 760 });
   const [file, setFile] = useState<File | null>(null);
-  const [pasted, setPasted] = useState("");
+  const [pasted, setPasted] = useState({ text: "", cut: false, turn: 0 });
   const [folded, setFolded] = useState(false);
   const [clock] = useState(makeClock);
 
@@ -160,6 +163,13 @@ export function Lab() {
   }, [savedAt]);
 
   // --- Files and pasted code -------------------------------------------------------------------
+  const showCss = useCallback(
+    (text: string) => {
+      setPasted(({ turn }) => ({ text: text.slice(0, LONGEST_CSS), cut: text.length > LONGEST_CSS, turn: turn + 1 }));
+      open("paste");
+    },
+    [open],
+  );
   const takeFile = async (next: File) => {
     if (/\.json$/i.test(next.name) || next.type === "application/json") {
       const designs = readSaved(await next.text());
@@ -183,8 +193,7 @@ export function Lab() {
         action: added.length ? { label: "Undo", onClick: () => void changeShelf((list) => list.filter((one) => !added.includes(one.id))) } : undefined,
       });
     } else if (/\.(css|txt)$/i.test(next.name)) {
-      setPasted((await next.text()).slice(0, 20_000));
-      open("paste");
+      showCss(await next.text());
     } else {
       setFile(next);
       open("picture");
@@ -192,20 +201,19 @@ export function Lab() {
   };
   const intake = useIntake({
     accept: "image/*,.png,.jpg,.jpeg,.webp,.avif,.gif,.svg,.json,.css,.txt",
-    onFiles: ([next]) => void takeFile(next),
+    onFiles: ([next]) => void takeFile(next).catch(() => toast.error("This file could not be read.")),
     dropText: t("Drop a picture to read its colours"),
   });
   useEffect(() => {
     const paste = (event: ClipboardEvent) => {
       const text = event.clipboardData?.getData("text/plain") ?? "";
-      if (event.defaultPrevented || isWriting(event.target) || !text || text.length > 20_000 || "error" in readCss(text)) return;
+      if (event.defaultPrevented || isWriting(event.target) || !text || text.length > LONGEST_CSS || "error" in readCss(text)) return;
       event.preventDefault();
-      setPasted(text);
-      open("paste");
+      showCss(text);
     };
     window.addEventListener("paste", paste);
     return () => window.removeEventListener("paste", paste);
-  }, [open]);
+  }, [showCss]);
 
   // --- Everything that leaves the lab ------------------------------------------------------------
   const copyCode = () => {
@@ -262,7 +270,7 @@ export function Lab() {
               {drawer === "code" ? <CodePlate /> : null}
               {drawer === "presets" ? <PresetsPlate /> : null}
               {drawer === "picture" ? <PicturePlate /> : null}
-              {drawer === "paste" ? <PastePlate key={pasted} first={pasted} /> : null}
+              {drawer === "paste" ? <PastePlate key={pasted.turn} first={pasted.text} cut={pasted.cut} /> : null}
               {drawer === "saved" ? <SavedPlate /> : null}
               {drawer === "image" ? <ImagePlate /> : null}
             </div>

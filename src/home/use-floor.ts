@@ -3,8 +3,8 @@ import { type RefObject, useEffect, useState } from "react";
 import type { Area } from "@/engine/contrast";
 import type { Box, Floor } from "@/light/aside";
 
-/** What lies on the light, and the part of it below the words, in per cent. */
-export type Ground = Floor & { words: Area };
+/** What lies on the light, and the parts of it below each piece of the words, in per cent. */
+export type Ground = Floor & { words: readonly Area[] };
 /** The page's own frame lies over the top of the light. */
 const FRAME = 68;
 
@@ -30,13 +30,11 @@ export function useFloor(stage: RefObject<HTMLElement | null>, words: RefObject<
       });
       if (!lines.length) return;
       const { width, height } = outer;
-      const [left, top] = [Math.min(...lines.map((line) => line.left)), Math.min(...lines.map((line) => line.top))];
-      const [right, bottom] = [Math.max(...lines.map((line) => line.right)), Math.max(...lines.map((line) => line.bottom))];
       setGround({
         width,
         height,
         taken: [{ left: 0, top: 0, right: width, bottom: FRAME }, ...lines, ...boxOf(solid)],
-        words: { left: (left / width) * 100, top: (top / height) * 100, width: ((right - left) / width) * 100, height: ((bottom - top) / height) * 100 },
+        words: lines.map(({ left, top, right, bottom }) => ({ left: (left / width) * 100, top: (top / height) * 100, width: ((right - left) / width) * 100, height: ((bottom - top) / height) * 100 })),
       });
     });
     for (const part of [box, text, solid, ...parts]) watcher.observe(part);

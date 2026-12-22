@@ -1,4 +1,4 @@
-<img src=".github/screenshot.jpg" alt="The lab of GradientLab: a gradient fills the window, with its stops on a long line below and the settings at the side" width="100%">
+<img src=".github/screenshot.jpg" alt="The lab of GradientLab: four coloured lamps light the whole window, with their reach on a long ruler below and the settings at the side" width="100%">
 
 # GradientLab
 
@@ -26,7 +26,7 @@ Six tools share one workspace. The design fills the window, and the settings lie
 - **A gradient from a picture.** Drop a photo and the lab finds the direction of its light and the three to five colours that rebuild it best, as a gradient and as a mesh.
 - **Grain and dithering.** Grain is an inline SVG filter in the CSS and part of the PNG. Dithering keeps faint gradients in a PNG free of stripes.
 - **A text check.** Lay a headline over the light, drag it to where your text will stand, and read its contrast at the worst spot, also while the light moves. If it is too low, one button adds the lightest veil that fixes it.
-- **Paste CSS.** Paste a gradient, `box-shadow` or `text-shadow` and go on with it by hand.
+- **Paste CSS.** Paste a gradient, a `box-shadow`, a `text-shadow` or a whole style sheet with one in it, and go on by hand. Variables are looked up, the code of a mesh opens as a mesh, and whatever the lab cannot hold is named.
 - **Saved designs.** Keep up to 500 with names, search them, and export or import them as a file. A link carries a whole design behind the `#`, which browsers do not send to the server.
 
 Everything works with the keyboard. Press `?` in the app for the list, or `Ctrl K` to find a command.

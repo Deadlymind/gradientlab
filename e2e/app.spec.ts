@@ -199,6 +199,81 @@ test("a picture becomes a gradient and a mesh", async ({ page }) => {
   await expect(page.getByRole("radio", { name: "Mesh", exact: true })).toBeChecked();
 });
 
+/** A photo that runs from red to blue, from left to right. */
+const photo = async (page: Page, width: number, height: number): Promise<Buffer> => {
+  const bytes = await page.evaluate(
+    async ([w, h]) => {
+      const canvas = new OffscreenCanvas(w, h);
+      const pen = canvas.getContext("2d");
+      if (!pen) throw new Error("No canvas");
+      const fill = pen.createLinearGradient(0, 0, w, 0);
+      fill.addColorStop(0, "#ff2800");
+      fill.addColorStop(1, "#0028ff");
+      pen.fillStyle = fill;
+      pen.fillRect(0, 0, w, h);
+      const file = await canvas.convertToBlob({ type: "image/jpeg", quality: 0.9 });
+      return btoa(Array.from(new Uint8Array(await file.arrayBuffer()), (byte) => String.fromCharCode(byte)).join(""));
+    },
+    [width, height] as const,
+  );
+  return Buffer.from(bytes, "base64");
+};
+/** The same photo as from a camera held upright: its data say that it has to be turned by a quarter to the right. */
+const turned = (jpeg: Buffer): Buffer => {
+  const note = Buffer.from([0xff, 0xe1, 0, 34, ...Buffer.from("Exif\0\0MM"), 0, 42, 0, 0, 0, 8, 0, 1, 0x01, 0x12, 0, 3, 0, 0, 0, 1, 0, 6, 0, 0, 0, 0, 0, 0]);
+  return Buffer.concat([jpeg.subarray(0, 2), note, jpeg.subarray(2)]);
+};
+
+test("photos that were turned, that are very large, and that are none", async ({ page }) => {
+  test.setTimeout(60_000);
+  await open(page);
+  const file = page.locator('input[type="file"]');
+  const shown = page.locator(".plate img").first();
+  let last: string | null = null;
+  const read = async (name: string, buffer: Buffer) => {
+    await file.setInputFiles({ name, mimeType: "image/jpeg", buffer });
+    await expect.poll(() => shown.getAttribute("src"), { timeout: 20_000 }).not.toBe(last);
+    last = await shown.getAttribute("src");
+    await page.getByRole("button", { name: /Use the gradient/ }).click({ timeout: 20_000 });
+    const css = await copied(page);
+    const [, angle, from, to] = /linear-gradient\((\d+)deg.*?(#[0-9a-f]{6}).*(#[0-9a-f]{6}) [\d.]+%\)/.exec(css) ?? [];
+    const red = (colour = "#000000") => parseInt(colour.slice(1, 3), 16) > parseInt(colour.slice(5, 7), 16);
+    // From red to blue, whichever end it was written from.
+    return ((Number(angle) + (red(from) ? 0 : 180)) % 360) + (red(from) === red(to) ? 1000 : 0);
+  };
+  expect(Math.abs((await read("flat.jpg", await photo(page, 160, 100))) - 90)).toBeLessThanOrEqual(5);
+  // Turned, the red side is at the top.
+  expect(Math.abs((await read("upright.jpg", turned(await photo(page, 160, 100)))) - 180)).toBeLessThanOrEqual(5);
+  // 24 megapixels.
+  expect(Math.abs((await read("large.jpg", await photo(page, 6000, 4000))) - 90)).toBeLessThanOrEqual(5);
+
+  const before = await copied(page);
+  await file.setInputFiles({ name: "broken.jpg", mimeType: "image/jpeg", buffer: Buffer.from("not a picture") });
+  await expect(page.locator(".plate")).toContainText("This picture could not be opened.");
+  expect(await copied(page)).toBe(before);
+});
+
+test("without a connection the lab still reads a picture, draws a PNG and opens every tool", async ({ page, context }) => {
+  await open(page);
+  await page.waitForFunction(() => document.documentElement.dataset.offline === "ready", undefined, { timeout: 50_000 });
+  await context.setOffline(true);
+  const problems = watch(page);
+  await page.reload();
+  await settle(page);
+  await page.locator('input[type="file"]').setInputFiles(redToBlue);
+  await page.getByRole("button", { name: /Use the gradient/ }).click();
+  await page.keyboard.press("Escape");
+  await page.getByRole("button", { name: "Image", exact: true }).click();
+  const [download] = await Promise.all([page.waitForEvent("download"), page.getByRole("button", { name: "Download PNG" }).click()]);
+  expect(download.suggestedFilename()).toMatch(/\.png$/);
+  await page.keyboard.press("Escape");
+  for (const name of TOOLS) {
+    await tool(page, name);
+    await copied(page);
+  }
+  expect(problems.filter((problem) => problem.startsWith("error:"))).toEqual([]);
+});
+
 test("a PNG and an SVG in the size that was asked for", async ({ page }) => {
   await open(page);
   await page.getByRole("button", { name: "Paste CSS" }).click();
@@ -375,6 +450,37 @@ test("pasted CSS opens where it belongs, and what cannot be read is said", async
   await expect(field).toHaveValue(/radial-gradient/);
   await page.getByRole("button", { name: "Edit this CSS" }).click();
   expect(await copied(page)).toContain("radial-gradient(circle at 20% 30%, #ffff00 0%, #0000ff 100%)");
+});
+
+test("the lab reads its own code back, and says what a long file or a foreign rule loses", async ({ page }) => {
+  await open(page);
+  const random = page.getByRole("button", { name: "Random", exact: true });
+  const format = page.getByRole("combobox", { name: "Code format" });
+  const field = page.getByRole("textbox", { name: "CSS to parse" });
+  const edit = page.getByRole("button", { name: "Edit this CSS" });
+  await tool(page, "Mesh");
+  await random.click();
+  const css = await copied(page);
+  await format.selectOption("vars");
+  const variables = await copied(page, "Copy variables");
+  expect(variables).toContain("var(--");
+  await format.selectOption("css");
+  await random.click();
+  expect(await copied(page)).not.toBe(css);
+  await tool(page, "Glass");
+  await page.getByRole("button", { name: "Paste CSS" }).click();
+  await field.fill(variables);
+  await edit.click();
+  await expect(page.getByRole("radio", { name: "Mesh", exact: true })).toBeChecked();
+  expect(await copied(page)).toBe(css);
+
+  const sheet = `.a { background: linear-gradient(90deg, #f00, #00f); background-size: 400% 400%; }\n`;
+  await page.locator('input[type="file"]').setInputFiles({ name: "site.css", mimeType: "text/css", buffer: Buffer.from(sheet + ".b { color: red }\n".repeat(12_000)) });
+  await expect(page.locator(".problem")).toContainText("only its beginning was read");
+  await expect(field).toHaveValue(/^\.a \{ background: linear-gradient/);
+  await edit.click();
+  await expect(page.locator(".problem")).toHaveText("Left out, so it may look different here: background-size");
+  expect(await copied(page)).toContain("linear-gradient(90deg, #ff0000 0%, #0000ff 100%)");
 });
 
 test("a link carries the design past the server, and old links still open", async ({ page, context }) => {
