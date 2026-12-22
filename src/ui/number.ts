@@ -9,7 +9,7 @@ export function readNumber(text: string, large = false): number | null {
     .trim()
     .replace(/[−–]/g, "-")
     .replace(/\s*(%|px|deg|°|s)$/i, "");
-  if (large && THOUSANDS.test(bare)) return Number(bare.replace(/[^\d+-]/g, ""));
+  if (large && THOUSANDS.test(bare) && bare.length > 99) return Number(bare.replace(/[^\d+-]/g, ""));
   const plain = bare.replace(",", ".");
   return /^[+-]?(\d+\.?\d*|\.\d+)$/.test(plain) ? Number(plain) : null;
 }

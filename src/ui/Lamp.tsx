@@ -27,7 +27,7 @@ export type LampProps = {
   children?: ReactNode;
 };
 
-const ARROWS: Record<string, [number, number]> = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
+const ARROWS: Record<string, [number, number]> = { ArrowLeft: [-1, 0], ArrowRight: [-1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
 
 export function Lamp({ x, y, color, name, onMove, onGrab, onRelease, onChoose, onRemove, least = 0, most = 100, selected, className = "", style, children }: LampProps) {
   /** From the pointer to the middle of the lamp, so that it does not jump when it is taken by its rim. */
