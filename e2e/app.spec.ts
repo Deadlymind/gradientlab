@@ -263,7 +263,8 @@ test("a lamp in the corner below the name can be taken again", async ({ page }) 
   const now = await middle(lamp);
   expect(now.cx > name.x && now.cx < name.x + name.width && now.cy > name.y && now.cy < name.y + name.height, "the lamp stands behind the name").toBe(true);
   await drag(page, lamp, 300, 240);
-  await expect(lamp).toHaveAttribute("aria-valuetext", /^[23]\d% from the left, [34]\d% from the top$/);
+  const then = await middle(lamp);
+  expect(Math.abs(then.cx - now.cx - 300) < 8 && Math.abs(then.cy - now.cy - 240) < 8, "it follows the pointer").toBe(true);
 });
 
 test("a shape leaves as a picture with nothing around it", async ({ page }) => {
@@ -284,7 +285,7 @@ test("a shape leaves as a picture with nothing around it", async ({ page }) => {
   // Text can only be drawn by a browser. The button says so.
   await tool(page, "Text");
   await expect(page.locator(".plate")).toHaveCount(0);
-  await page.getByRole("button", { name: "Image", exact: true }).click();
+  await page.getByRole("button", { name: "Image", exact: true }).click({ force: true });
   await expect(page.locator(".k-toasts")).toContainText("Only a gradient, a mesh or a shape can be exported as an image.");
 });
 
@@ -475,6 +476,84 @@ test("the light of the home page moves with the arrow keys, and goes to the lab"
   await expect.poll(() => paintOf(light(page))).toContain(`${place?.[1]}% ${place?.[2]}%`);
 });
 
+test("a double click does things once", async ({ page }) => {
+  await open(page);
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await page.getByRole("textbox", { name: "Name for this design" }).fill("Once");
+  await page.locator(".plate").getByRole("button", { name: "Save", exact: true }).dblclick();
+  await expect(page.getByText("This is “Once”, as it was saved.")).toBeVisible();
+  await page.waitForTimeout(300);
+  await expect(page.locator(".shelf li")).toHaveCount(1);
+
+  let downloads = 0;
+  page.on("download", () => downloads++);
+  await page.getByRole("button", { name: "Image", exact: true }).click();
+  await page.getByRole("spinbutton", { name: "Width in pixels" }).fill("64");
+  await page.getByRole("spinbutton", { name: "Height in pixels" }).fill("64");
+  await page.getByRole("button", { name: "Download PNG" }).dblclick();
+  await page.waitForTimeout(1500);
+  expect(downloads).toBe(1);
+});
+
+test("two hundred designs with long names come in, and go again when that was a mistake", async ({ page }) => {
+  test.setTimeout(60_000);
+  await page.setViewportSize(sizes.phone);
+  await open(page);
+  const designs = Array.from({ length: 200 }, (_, i) => ({ tool: TOOLS[i % 6] === "Box shadow" ? "shadow" : TOOLS[i % 6].toLowerCase(), data: {}, id: `d${i}`, name: `${"Abendlicht ".repeat(5)}${i}`, at: 1_700_000_000_000 + i * 86_400_000 }));
+  await page.locator('input[type="file"]').setInputFiles({ name: "many.json", mimeType: "application/json", buffer: Buffer.from(JSON.stringify({ app: "gradientlab", designs })) });
+  await expect(page.locator(".k-toasts")).toContainText("200 designs imported");
+  await expect(page.locator(".shelf li")).toHaveCount(200);
+  expect(await overflow(page)).toEqual([]);
+  await shoot(page, "lab-many-phone");
+  await page.locator(".k-toast", { hasText: "imported" }).getByRole("button", { name: "Undo" }).click();
+  await expect(page.locator(".shelf li")).toHaveCount(0);
+  await expect(page.getByText("Nothing saved yet.")).toBeVisible();
+});
+
+test("fields take what is typed key by key, and a stopped button says why", async ({ page }) => {
+  await open(page);
+  const colour = page.locator(".ruler .colour-text");
+  await colour.click();
+  await colour.press("Control+a");
+  await colour.pressSequentially("#ff8800");
+  await colour.press("Enter");
+  const position = page.getByRole("spinbutton", { name: "Position" });
+  await position.click();
+  await position.press("Control+a");
+  await position.pressSequentially("12,5");
+  await position.press("Tab");
+  expect(await copied(page)).toContain("#ff8800 12.5%");
+  // Out of range while typing, it only counts once it can.
+  const angle = page.getByRole("spinbutton", { name: "Angle", exact: true });
+  await angle.click();
+  await angle.press("Control+a");
+  await angle.pressSequentially("999");
+  await angle.press("Tab");
+  await expect(angle).toHaveValue("360");
+
+  const remove = page.getByRole("button", { name: "Remove stop" });
+  await remove.click();
+  await remove.click({ force: true });
+  await expect(page.locator(".k-toasts")).toContainText("A gradient needs at least two stops.");
+  await expect(page.locator(".ruler .stop")).toHaveCount(2);
+});
+
+test("a phone 320 pixels wide holds the longest languages", async ({ page }) => {
+  test.setTimeout(120_000);
+  await page.setViewportSize({ width: 320, height: 640 });
+  const found: string[] = [];
+  for (const lang of ["de", "uk", "ar"]) {
+    for (const [name, address] of [["home", "/"], ["gradient", "/lab/?tool=gradient"], ["text", "/lab/?tool=text"], ["shape", "/lab/?tool=shape"], ["shadow", "/lab/?tool=shadow"]] as const) {
+      await page.goto(`${address}${address.includes("?") ? "&" : "?"}lang=${lang}`);
+      await page.waitForFunction((wanted) => document.documentElement.lang === wanted, lang);
+      await settle(page);
+      found.push(...(await overflow(page)).map((problem) => `${lang} ${name}: ${problem}`));
+      await shoot(page, `narrow-${lang}-${name}`);
+    }
+  }
+  expect(found).toEqual([]);
+});
+
 // German has the longest words, and Arabic turns everything around.
 for (const lang of ["de", "ar"] as const) {
   test(`the light and the lab in ${lang}`, async ({ page }) => {
@@ -482,7 +561,7 @@ for (const lang of ["de", "ar"] as const) {
     const found: string[] = [];
     for (const size of ["desktop", "phone"] as const) {
       await page.setViewportSize(sizes[size]);
-      for (const [name, address] of [["home", "/"], ["gradient", "/lab/"], ["mesh", "/lab/?tool=mesh"], ["shape", "/lab/?tool=shape"]] as const) {
+      for (const [name, address] of [["home", "/"], ["gradient", "/lab/?tool=gradient"], ["mesh", "/lab/?tool=mesh"], ["shape", "/lab/?tool=shape"]] as const) {
         await page.goto(`${address}${address.includes("?") ? "&" : "?"}lang=${lang}`);
         await page.waitForFunction((wanted) => document.documentElement.lang === wanted, lang);
         await settle(page);

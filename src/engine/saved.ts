@@ -49,19 +49,20 @@ export function sameWork(a: ToolData, b: ToolData): boolean {
 const sameDesign = (a: Saved, b: Saved) => a.tool === b.tool && a.name === b.name && JSON.stringify(a.data) === JSON.stringify(b.data);
 
 /** Puts designs on the shelf, newest first. What is there already is not doubled, and nothing is pushed off. */
-export function mergeSaved(shelf: readonly Saved[], incoming: readonly Saved[]): { list: Saved[]; added: number; known: number; full: number } {
+export function mergeSaved(shelf: readonly Saved[], incoming: readonly Saved[]): { list: Saved[]; /** The ids under which the new ones stand now. */ added: string[]; known: number; full: number } {
   const list = [...shelf];
   const ids = new Set(shelf.map(({ id }) => id));
-  let added = 0;
+  const added: string[] = [];
   let known = 0;
   let full = 0;
   for (const one of incoming) {
     if (list.some((other) => sameDesign(one, other))) known++;
     else if (list.length >= MAX_SAVED) full++;
     else {
-      list.push(ids.has(one.id) ? { ...one, id: uid() } : one);
-      ids.add(one.id);
-      added++;
+      const id = ids.has(one.id) ? uid() : one.id;
+      list.push({ ...one, id });
+      ids.add(id);
+      added.push(id);
     }
   }
   return { list: list.sort((a, b) => b.at - a.at), added, known, full };

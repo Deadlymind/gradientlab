@@ -5,6 +5,7 @@ import { Code } from "@/ui/Code";
 import { Segmented } from "@/ui/Segmented";
 import { useLocale } from "@/use-locale";
 import { useLab } from "../context";
+import { chooseFormat, useFormat } from "../format";
 import { Plate } from "./Plate";
 
 export const FORMAT_NAMES: Record<Format, string> = { css: "CSS", vars: "Variables", tailwind: "Tailwind", svg: "SVG" };
@@ -15,7 +16,8 @@ const USUAL_NOTES: Partial<Record<Format, string>> = {
 
 export function CodePlate() {
   useLocale();
-  const { state, format, setFormat } = useLab();
+  const { state } = useLab();
+  const format = useFormat();
   const output = getOutput(state, t("Use it with:"));
   // A design without an SVG form is shown as CSS, and the choice comes back with the next one that has one.
   const shown = output[format] === null ? "css" : format;
@@ -27,7 +29,7 @@ export function CodePlate() {
         label="Code format"
         value={shown}
         options={(["css", "vars", "tailwind", "svg"] as const).map((value) => ({ value, label: value === "vars" ? FORMAT_NAMES[value] : <span translate="no">{FORMAT_NAMES[value]}</span>, disabled: output[value] === null }))}
-        onChange={setFormat}
+        onChange={chooseFormat}
       />
       <Code text={code} label={t("Code")} className="code-wrap" />
       {output.svg === null && output.notes.svg ? <p className="hint">{output.notes.svg}</p> : null}

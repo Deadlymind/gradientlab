@@ -12,7 +12,7 @@ import { Choice, ColorField, Slider, Toggle } from "@/ui/fields";
 import { useStill } from "@/ui/use-alive";
 import { useLocale } from "@/use-locale";
 import { useColoursBelow, useFinish, useLab, useReading } from "../context";
-import { Group } from "../parts";
+import { Group, stopped, tell } from "../parts";
 
 const LOOPS: { value: MotionLoop; label: string }[] = [
   { value: "back", label: "There and back" },
@@ -20,6 +20,7 @@ const LOOPS: { value: MotionLoop; label: string }[] = [
   { value: "once", label: "One time" },
 ];
 
+const STILL = "Start and end are the same, so nothing moves yet. Choose End and change an angle, a place or a colour.";
 const seconds = (value: number) => value.toLocaleString(undefined, { minimumFractionDigits: 1, maximumFractionDigits: 1 });
 
 /** Runs, stops and scrubs the movement, and says which end is being edited. It is only there while there is movement. */
@@ -33,7 +34,7 @@ export function Transport() {
   const still = !moves(motion);
   return (
     <div className="transport" data-tool={state.tool}>
-      <button type="button" className="play" disabled={still} aria-label={time.playing ? t("Pause") : t("Play")} title={still ? t("Start and end are the same, so nothing moves yet. Choose End and change an angle, a place or a colour.") : time.playing ? t("Pause") : t("Play")} onClick={() => (time.playing ? clock.rest() : play())}>
+      <button type="button" className="play" {...stopped(still, STILL)} aria-label={time.playing ? t("Pause") : t("Play")} title={still ? t(STILL) : time.playing ? t("Pause") : t("Play")} onClick={() => (still ? tell(STILL) : time.playing ? clock.rest() : play())}>
         {time.playing ? <Pause size={20} strokeWidth={2} aria-hidden="true" /> : <Play size={20} strokeWidth={2} aria-hidden="true" />}
       </button>
       <Segmented
@@ -138,7 +139,7 @@ function CheckGroup() {
   const help = enough ? null : veilFor(reading.color, reading.below, wanted);
   return (
     <Group title="Text check" open={check.on} value={check.on ? <Level contrast={reading.contrast} /> : "Off"}>
-      <Toggle label="Lay a headline over it" checked={check.on} hint={check.on ? "Drag it to where your text will stand." : undefined} onChange={(on) => set({ on })} />
+      <Toggle label="Lay a headline over it" checked={check.on} hint={check.on ? "Drag it to where your text will stand. It is only for looking and never part of the code or the picture." : undefined} onChange={(on) => set({ on })} />
       {check.on ? (
         <>
           <div className="field">

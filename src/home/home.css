@@ -544,7 +544,14 @@
   .hero-words .hero-measure {
     display: none;
   }
+  /* The lamps have the light between the words and the plate to themselves, however long the words are. */
+  .hero-words {
+    margin-bottom: 168px;
+  }
   .hero-plate {
+    position: relative;
+    inset: auto;
+    margin-top: auto;
     width: 100%;
     min-height: 270px;
     padding: 16px var(--margin) 20px;

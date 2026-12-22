@@ -332,12 +332,11 @@
   background: var(--strong);
   color: var(--on-strong);
 }
-.door[data-off] {
+.door[aria-disabled="true"] {
   color: var(--muted);
   font-weight: 400;
 }
-.icon-button:disabled,
-.op:disabled {
+:is(.icon-button, .op):is(:disabled, [aria-disabled="true"]) {
   color: var(--edge);
 }
 
@@ -771,7 +770,7 @@
 .op svg {
   flex: none;
 }
-.op:hover:not(:disabled) {
+.op:hover:not(:disabled, [aria-disabled="true"]) {
   background: var(--field);
 }
 .group .ops {
@@ -1158,7 +1157,7 @@
   background: var(--strong);
   color: var(--on-strong);
 }
-.play:disabled {
+.play[aria-disabled="true"] {
   background: var(--field);
   color: var(--edge);
 }
@@ -1404,6 +1403,12 @@
 .btn-long {
   justify-content: flex-start;
   overflow: hidden;
+}
+/* As high as the button that takes its place, so that nothing moves below the pointer. */
+p.btn-long {
+  display: flex;
+  align-items: center;
+  min-height: 48px;
 }
 .btn-long span {
   overflow: hidden;
@@ -1764,6 +1769,23 @@
   .lab,
   .lab[data-folded] {
     padding-top: 56px;
+  }
+}
+/* Most languages have a longer word for one of the tools than fits into a sixth of a phone. */
+@media (max-width: 639px) {
+  html:not([lang="en"]) .tool-list {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  html:not([lang="en"]) .tool {
+    min-height: 52px;
+    font-size: 13px;
+  }
+}
+@media (min-width: 380px) and (max-width: 639px) {
+  html:not([lang="en"]) .tool {
+    flex-direction: row;
+    gap: 7px;
+    min-height: 46px;
   }
 }
 @media (max-width: 359px) {

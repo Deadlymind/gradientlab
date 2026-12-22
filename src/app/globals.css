@@ -303,17 +303,18 @@ p {
 .skip {
   position: fixed;
   z-index: 60;
-  top: 8px;
+  top: 0;
   left: 50%;
   padding: 12px 20px;
   border-radius: 12px;
   background: var(--strong);
   color: var(--on-strong);
   font-weight: 600;
-  transform: translate(-50%, -80px);
+  /* Out of sight by its own height, whatever the script makes of that. */
+  transform: translate(-50%, calc(-100% - 8px));
 }
 .skip:focus {
-  transform: translate(-50%, 0);
+  transform: translate(-50%, 8px);
 }
 
 .bottom {
@@ -384,7 +385,9 @@ p {
 .seg label {
   position: relative;
   display: inline-flex;
-  flex: 1;
+  /* Every word gets the room it needs, and what is left over is shared. */
+  flex: 1 1 auto;
+  min-width: 0;
   align-items: center;
   justify-content: center;
   gap: 8px;

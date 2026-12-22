@@ -5,9 +5,8 @@ import { type Area, type Below, coloursBelow, joined, mostReadable, worstContras
 import { type MeshBlob, type MeshDesign, meshLayers } from "@/engine/designs";
 import { type Finish, type Grain, type Veil, moves } from "@/engine/finish";
 import { type GradientDesign, type GradientLayer, activeLayer, visibleLayers } from "@/engine/gradient";
-import { type Side, gradientAt, gradientEnd, meshAt, meshEnd, writeGradient, writeMesh } from "@/engine/motion";
+import { MOMENTS, type Side, gradientAt, gradientEnd, meshAt, meshEnd, writeGradient, writeMesh } from "@/engine/motion";
 import { outline } from "@/engine/outline";
-import type { Format } from "@/engine/output";
 import type { LabState, ToolData, ToolId } from "@/engine/state";
 import type { Clock } from "./clock";
 
@@ -41,8 +40,6 @@ export type Lab = {
   /** Puts a design in the place of the one in its tool. One step to undo. `from` is its name on the shelf. */
   take: (item: ToolData, from?: string) => void;
   /** The language the code is copied in. */
-  format: Format;
-  setFormat: (format: Format) => void;
   /** Asks for a picture or a file with designs. */
   pickFile: () => void;
   /** The picture that came last, for the plate that reads it. */
@@ -132,9 +129,6 @@ export function pictureOf(state: LabState, at: number): PictureParts {
   if (state.tool !== "shape") return { ...lightAt({ ...state, tool }, at), veil, grain };
   return { ...shapeLight(state.gradient), veil, grain, cut: (w, h, px) => outline(state.shape, w, h, px) };
 }
-
-/** Where to look when a movement is judged: at both ends and in between. */
-const MOMENTS = [0, 0.25, 0.5, 0.75, 1];
 
 /** The colours of the light below an area, over the whole movement if there is one. */
 export function useColoursBelow(area: Area, width: number, height: number): Below {

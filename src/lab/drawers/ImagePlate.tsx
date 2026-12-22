@@ -6,6 +6,7 @@ import { layersToSvg } from "@/engine/svg";
 import { locale, t } from "@/i18n";
 import { SendMenu, fileName, save, toast } from "@/kit";
 import { NumberField, Toggle } from "@/ui/fields";
+import { once } from "@/ui/once";
 import { useLocale } from "@/use-locale";
 import { hasFinish, pictureOf, useLab } from "../context";
 import { makePng } from "../png";
@@ -107,16 +108,16 @@ export function ImagePlate() {
           <div className="working">
             <progress max={1} value={share} aria-label={t("Rendering…")} />
             <span translate="no">{Math.round(share * 100)}%</span>
-            <button type="button" className="btn-quiet" onClick={() => job.current?.abort()}>
+            <button type="button" className="btn-quiet" onClick={once(() => job.current?.abort())}>
               Cancel
             </button>
           </div>
         ) : (
           <>
-            <button type="button" className="btn" onClick={() => void png()}>
+            <button type="button" className="btn" onClick={once(() => void png())}>
               Download PNG
             </button>
-            <button type="button" className="btn-quiet" disabled={conic} title={conic ? t("SVG has no conic gradients. Use the PNG instead.") : undefined} onClick={svg}>
+            <button type="button" className="btn-quiet" disabled={conic} onClick={once(svg)}>
               Download SVG
             </button>
             <SendMenu className="btn-quiet" iconSize={18} like={{ name: name("png"), type: "image/png" }} make={async () => [new File([await make()], name("png"), { type: "image/png" })]} />

@@ -4,7 +4,7 @@ import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } fro
 import { SAMPLE_LABEL } from "@/engine/designs";
 import { moves } from "@/engine/finish";
 import type { Side } from "@/engine/motion";
-import { FORMATS, type Format, getOutput } from "@/engine/output";
+import { getOutput } from "@/engine/output";
 import { surprise } from "@/engine/random";
 import { mergeSaved, readSaved } from "@/engine/saved";
 import { type LabState, TOOLS, TOOL_LABELS, type ToolData, type ToolId, applyToolData, asNew, cleanState, defaultState, forgetOldState, readOldState } from "@/engine/state";
@@ -22,6 +22,7 @@ import { PastePlate } from "./drawers/PastePlate";
 import { PicturePlate } from "./drawers/PicturePlate";
 import { PresetsPlate } from "./drawers/PresetsPlate";
 import { SavedPlate } from "./drawers/SavedPlate";
+import { useFormat } from "./format";
 import { leaveNote, takeNote } from "./leaving";
 import { LightStage } from "./Light";
 import { readCss } from "./paste";
@@ -68,7 +69,7 @@ export function Lab() {
   const [part, setPart] = useState("");
   const [drawer, setDrawer] = useState<Drawer | null>(null);
   const [peeked, peek] = useState<ToolData | null>(null);
-  const [format, setFormat] = useState<Format>("css");
+  const format = useFormat();
   const [headline, measured] = useState<HeadlineSize>({ wide: 60, high: 12, width: 1072, height: 760 });
   const [file, setFile] = useState<File | null>(null);
   const [pasted, setPasted] = useState("");
@@ -129,17 +130,13 @@ export function Lab() {
   };
 
   // --- What is kept, and what a link asks for ------------------------------------------------
-  const untouched = state === first && !history.canUndo && !history.canRedo && format === "css";
-  const restore = (stored: unknown) => {
-    reset(cleanState(stored));
-    setFormat(FORMATS.find((one) => one === (stored as { format?: unknown }).format) ?? "css");
-  };
-  const { ready, savedAt, refused } = useDraft<LabState & { format: Format }>("lab", untouched ? null : { ...state, format }, restore);
+  const untouched = state === first && !history.canUndo && !history.canRedo;
+  const { ready, savedAt, refused } = useDraft<LabState>("lab", untouched ? null : state, (stored) => reset(cleanState(stored)));
   // The database behind the draft may not finish while the page closes. A note in the small store does.
-  const work = useRef<{ value: object | null; changedAt: number; savedAt: number }>({ value: null, changedAt: 0, savedAt: 0 });
+  const work = useRef<{ value: LabState | null; changedAt: number; savedAt: number }>({ value: null, changedAt: 0, savedAt: 0 });
   useEffect(() => {
-    work.current = { ...work.current, value: untouched ? null : { ...state, format }, changedAt: Date.now() };
-  }, [state, format, untouched]);
+    work.current = { ...work.current, value: untouched ? null : state, changedAt: Date.now() };
+  }, [state, untouched]);
   useEffect(() => {
     work.current = { ...work.current, savedAt: savedAt ?? 0 };
   }, [savedAt]);
@@ -161,7 +158,7 @@ export function Lab() {
   useEffect(() => {
     if (!ready) return;
     const note = takeNote(localStorage, savedAt);
-    if (note) restore(note);
+    if (note) reset(cleanState(note));
     else if (savedAt === null) {
       const old = oldState();
       if (old) reset(old);
@@ -193,7 +190,7 @@ export function Lab() {
     if (/\.json$/i.test(next.name) || next.type === "application/json") {
       const designs = readSaved(await next.text());
       if (!designs?.length) return void toast.error("There are no designs from GradientLab in this file.");
-      let result = { added: 0, known: 0, full: 0 };
+      let result: { added: string[]; known: number; full: number } = { added: [], known: 0, full: 0 };
       const stored = await changeShelf((list) => {
         const { list: merged, ...counts } = mergeSaved(list, designs);
         result = counts;
@@ -205,7 +202,12 @@ export function Lab() {
         result.known ? plural(result.known, "{count} was there already.", "{count} were there already.") : "",
         result.full ? plural(result.full, "{count} did not fit: the shelf is full.", "{count} did not fit: the shelf is full.") : "",
       ].filter(Boolean);
-      toast.success(plural(result.added, "{count} design imported", "{count} designs imported"), { id: "imported", description: more.join(" ") || undefined });
+      const { added } = result;
+      toast.success(plural(added.length, "{count} design imported", "{count} designs imported"), {
+        id: "imported",
+        description: more.join(" ") || undefined,
+        action: added.length ? { label: "Undo", onClick: () => void changeShelf((list) => list.filter((one) => !added.includes(one.id))) } : undefined,
+      });
     } else if (/\.(css|txt)$/i.test(next.name)) {
       setPasted((await next.text()).slice(0, 20_000));
       open("paste");
@@ -267,7 +269,7 @@ export function Lab() {
     { id: "close", title: "Close the plate", group: "View", keys: "escape", when: drawer !== null, whileWriting: true, onlyKeys: true, run: () => open(null) },
   ]);
 
-  const lab: LabParts = { state, change, choose: amend, side, setSide, clock, play, part, setPart, headline, measured, drawer, open, peek, take, format, setFormat, pickFile: intake.pick, file };
+  const lab: LabParts = { state, change, choose: amend, side, setSide, clock, play, part, setPart, headline, measured, drawer, open, peek, take, pickFile: intake.pick, file };
   const seen = peeked ? applyToolData(state, peeked) : state;
   const Fold = folded ? Minimize2 : Maximize2;
   return (

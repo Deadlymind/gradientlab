@@ -3,9 +3,9 @@
 import Link from "next/link";
 import { useTheme } from "next-themes";
 import { type CSSProperties, useMemo, useRef, useState } from "react";
-import { type Area, coloursBelow, mostReadable } from "@/engine/contrast";
+import { type Area, coloursBelow, joined, mostReadable } from "@/engine/contrast";
 import { meshLayers } from "@/engine/designs";
-import { meshMotionCss, writeMesh } from "@/engine/motion";
+import { MOMENTS, meshAt, meshMotionCss, writeMesh } from "@/engine/motion";
 import { getOutput } from "@/engine/output";
 import { defaultState, encodeShare } from "@/engine/state";
 import { rtl, t } from "@/i18n";
@@ -49,7 +49,12 @@ export function Hero() {
   const stage = useRef<HTMLElement>(null);
   const words = useRef<HTMLDivElement>(null);
   const measured = useBelow(stage, words, WORDS);
-  const best = useMemo(() => mostReadable(["#1b1430", "#ffffff"], coloursBelow(meshLayers(design), design.base, measured.width, measured.height, measured.area)), [design, measured]);
+  const best = useMemo(() => {
+    const { width, height, area } = measured;
+    // While the light moves, the worst moment counts.
+    const lights = design.motion.on ? MOMENTS.map((at) => meshAt(design, at)) : [design];
+    return mostReadable(["#1b1430", "#ffffff"], joined(lights.map((light) => coloursBelow(meshLayers(light), light.base, width, height, area))));
+  }, [design, measured]);
 
   /** Takes the lamps where the movement has brought them, so that the one below the finger stays there. */
   const grab = (index: number) => {

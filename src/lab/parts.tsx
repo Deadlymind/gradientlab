@@ -2,8 +2,9 @@
 // Small pieces that all tools share.
 import type { LucideIcon } from "lucide-react";
 import { type CSSProperties, type ReactNode, type RefObject, useCallback, useEffect, useId, useRef, useState } from "react";
-import { clamp } from "@/ui/number";
+import { toast } from "@/kit";
 import { NumberField } from "@/ui/fields";
+import { clamp } from "@/ui/number";
 
 /** Moves the focus to the part that is chosen next, after the one that had it is gone. */
 export function useNextFocus(box: RefObject<HTMLElement | null>, chosen: string): () => void {
@@ -32,6 +33,11 @@ export function Group({ title, value, open = false, children }: { title: string;
   );
 }
 
+/** Says why something does not work right now. A tooltip alone would leave everyone without a mouse guessing. */
+export const tell = (why: string) => void toast(why, { id: "why" });
+/** A button that does not work right now. As long as there is a reason to tell, it can still be pressed. */
+export const stopped = (off: boolean | undefined, why?: string) => (off ? (why ? { "aria-disabled": true } : { disabled: true }) : {});
+
 /** An action with a drawing and a word. The word leaves the screen where the bar is short, but not the button's name. */
 type OpProps = {
   icon: LucideIcon;
@@ -48,7 +54,7 @@ type OpProps = {
 };
 export function Op({ icon: Icon, label, hint, disabled, why, bare, className = "", onClick }: OpProps) {
   return (
-    <button type="button" className={`op ${className}`} disabled={disabled} title={(disabled && why) || hint || label} onClick={onClick}>
+    <button type="button" className={`op ${className}`} {...stopped(disabled, why)} title={(disabled && why) || hint || label} onClick={disabled && why ? () => tell(why) : onClick}>
       <Icon size={18} strokeWidth={2} aria-hidden="true" />
       <span className={bare ? "sr" : undefined}>{label}</span>
     </button>

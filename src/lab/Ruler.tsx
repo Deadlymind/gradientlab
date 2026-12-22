@@ -10,7 +10,7 @@ import { ColorField, NumberField } from "@/ui/fields";
 import { clamp } from "@/ui/number";
 import { useLocale } from "@/use-locale";
 import { type EditLayer, useLab } from "./context";
-import { Op, Scale, useNextFocus } from "./parts";
+import { Op, Scale, stopped, tell, useNextFocus } from "./parts";
 
 const MARKS = Array.from({ length: 21 }, (_, i) => i * 5);
 
@@ -100,6 +100,7 @@ export function Ruler({ layer, onChange }: { layer: GradientLayer; onChange: Edi
     onChange((now) => removeStop(now, id));
     setPart((order[at + 1] ?? order[at - 1]).id);
   };
+  const most = t("{count} stops are the most a layer can have.", { count: MAX_STOPS });
   const unit = unitOf(layer);
   const end = placeOf(layer, 100);
   const flat = layerCss({ ...layer, type: "linear", angle: 90, repeating: false, scale: 100, unit: "%" });
@@ -111,7 +112,7 @@ export function Ruler({ layer, onChange }: { layer: GradientLayer; onChange: Edi
   return (
     <div className="ruler">
       <div ref={line} className="ruler-line" dir="ltr">
-        <button type="button" className="ruler-strip checks" disabled={full} aria-label="Click to add a colour stop" title={full ? t("{count} stops are the most a layer can have.", { count: MAX_STOPS }) : undefined} onClick={click}>
+        <button type="button" className="ruler-strip checks" {...stopped(full, most)} aria-label="Click to add a colour stop" title={full ? most : undefined} onClick={full ? () => tell(most) : click}>
           <span data-preview="ruler" style={{ backgroundImage: flat }} />
         </button>
         {order.map((one) => (
@@ -140,11 +141,11 @@ export function Ruler({ layer, onChange }: { layer: GradientLayer; onChange: Edi
           <NumberField value={placeOf(layer, stop.pos)} min={0} max={end} step={end < 20 ? 0.1 : 1} unit={unit} onChange={(value) => editStop({ pos: end ? Math.round((value / end) * 10000) / 100 : 0 }, `place-${stop.id}`)} />
         </label>
         <div className="ops">
-          <Op icon={Plus} label="Add stop" disabled={full} onClick={() => add(widestGap(layer))} />
+          <Op icon={Plus} label="Add stop" disabled={full} why={most} onClick={() => add(widestGap(layer))} />
           <Op icon={ArrowLeftRight} label="Swap" hint="Trades the colour with the next stop" onClick={() => onChange((now) => swapStops(now, stop.id))} />
           <Op icon={FlipHorizontal2} label="Reverse" hint="Turns the order of the stops round" onClick={() => onChange(reverseStops)} />
           <Op icon={MoveHorizontal} label="Space evenly" onClick={() => onChange(spaceEvenly)} />
-          <Op icon={Repeat2} label="Mirror" hint="Goes there and back again" disabled={!canMirror(layer)} why={t("{count} stops are the most a layer can have.", { count: MAX_STOPS })} onClick={() => onChange(mirrorStops)} />
+          <Op icon={Repeat2} label="Mirror" hint="Goes there and back again" disabled={!canMirror(layer)} why={most} onClick={() => onChange(mirrorStops)} />
           <Op icon={Trash2} label="Remove stop" bare disabled={few} why="A gradient needs at least two stops." onClick={() => remove(stop.id)} />
         </div>
       </div>

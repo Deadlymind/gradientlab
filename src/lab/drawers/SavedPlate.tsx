@@ -6,6 +6,7 @@ import { MAX_NAME, MAX_SAVED, type Saved, findSaved, sameWork, writeSaved } from
 import { TOOL_LABELS, type ToolData } from "@/engine/state";
 import { locale, plural, t } from "@/i18n";
 import { save, toast } from "@/kit";
+import { once } from "@/ui/once";
 import { useLocale } from "@/use-locale";
 import { useLab } from "../context";
 import { changeShelf, shelved, useShelf } from "../shelf";
@@ -93,7 +94,7 @@ function Entry({ item, onRemoved }: { item: Saved; onRemoved: () => void }) {
       <button type="button" className="icon-button" translate="no" aria-label={t("Rename {name}", { name: titleOf(item) })} title={t("Rename")} onClick={() => setName(item.name)}>
         <Pencil size={18} strokeWidth={2} aria-hidden="true" />
       </button>
-      <button type="button" className="icon-button" translate="no" aria-label={t("Delete {name}", { name: titleOf(item) })} title={t("Delete")} onClick={() => void remove()}>
+      <button type="button" className="icon-button" translate="no" aria-label={t("Delete {name}", { name: titleOf(item) })} title={t("Delete")} onClick={once(() => void remove())}>
         <Trash2 size={18} strokeWidth={2} aria-hidden="true" />
       </button>
     </li>
@@ -138,14 +139,20 @@ export function SavedPlate() {
       <form className="plate-row" onSubmit={(event) => void keep(event)}>
         <Thumb item={{ tool, data: state[tool] } as ToolData} />
         <input ref={field} type="text" dir="auto" className="grow" data-user-content="" aria-label={t("Name for this design")} placeholder={t(NAME_HINTS[tool])} maxLength={MAX_NAME} value={name} onChange={(event) => setName(event.target.value)} />
-        <button type="submit" className="btn" disabled={full || !ready} title={full ? t("{count} designs are the most. Delete some first.", { count: MAX_SAVED }) : undefined}>
+        {/* The second press of a double click would keep the same design twice. */}
+        <button type="submit" className="btn" disabled={full || !ready} onClick={(event) => event.detail > 1 && event.preventDefault()}>
           Save
         </button>
       </form>
+      {full ? <p className="hint">{t("{count} designs are the most. Delete some first.", { count: MAX_SAVED })}</p> : null}
       {older ? (
-        <button type="button" className="btn-quiet btn-long" translate="no" onClick={() => void update()}>
+        <button type="button" className="btn-quiet btn-long" translate="no" onClick={once(() => void update())}>
           <span>{t("Update “{name}”", { name: titleOf(older) })}</span>
         </button>
+      ) : source ? (
+        <p className="hint btn-long" translate="no">
+          <span>{t("This is “{name}”, as it was saved.", { name: titleOf(source) })}</span>
+        </p>
       ) : null}
       {list.length > 4 ? <input ref={search} type="search" className="grow" data-search-field="" aria-label="Search designs" placeholder="Search designs" value={query} onChange={(event) => setQuery(event.target.value)} /> : null}
       {!ready ? null : !list.length ? (
@@ -171,7 +178,7 @@ export function SavedPlate() {
           <FolderOpen size={18} strokeWidth={2} aria-hidden="true" />
           Import
         </button>
-        <button type="button" className="btn-quiet" disabled={!list.length} onClick={() => save(new Blob([writeSaved(list)], { type: "application/json" }), "gradientlab-designs.json")}>
+        <button type="button" className="btn-quiet" disabled={!list.length} onClick={once(() => save(new Blob([writeSaved(list)], { type: "application/json" }), "gradientlab-designs.json"))}>
           <Download size={18} strokeWidth={2} aria-hidden="true" />
           Export all
         </button>

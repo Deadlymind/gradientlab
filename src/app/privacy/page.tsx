@@ -31,7 +31,7 @@ export default function PrivacyPage() {
           <p>CSS that you paste into the Paste CSS dialog is read by a parser that runs on your device. It is not sent anywhere.</p>
         </Part>
         <Part title="What this browser keeps">
-          <p>Your language and theme, the design you are working on, and the designs you save under a name, so that you find them again. All of it stays on this device. Other people who use this browser profile can see it. A copy of this site is kept as well, so that it opens without a connection.</p>
+          <p>Your language, your theme and the code format you chose, the design you are working on, and the designs you save under a name, so that you find them again. All of it stays on this device. Other people who use this browser profile can see it. A copy of this site is kept as well, so that it opens without a connection.</p>
           <p>GradientLab does not use tracking or advertising cookies.</p>
           <ClearSaved />
         </Part>

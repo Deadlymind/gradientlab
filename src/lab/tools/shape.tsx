@@ -11,9 +11,10 @@ import { Segmented } from "@/ui/Segmented";
 import { NumberField, Slider, Toggle } from "@/ui/fields";
 import { useLocale } from "@/use-locale";
 import { shapeLight, useLab } from "../context";
-import { Group, LongSlider, Op, Row, useNextFocus } from "../parts";
+import { Group, LongSlider, Op, Row, stopped, tell, useNextFocus } from "../parts";
 
 const MAX_POINTS = 40;
+const FEW = "A polygon needs at least three points.";
 const CORNERS = [
   { key: "tl", label: "Top left" },
   { key: "tr", label: "Top right" },
@@ -162,6 +163,7 @@ function ClipGroups() {
   const { shape, setClip, setPoint, addPoint, removePoint } = useShape();
   const { clip } = shape;
   const full = clip.points.length >= MAX_POINTS;
+  const few = clip.points.length <= 3;
   return (
     <Group title="Clip-path" open>
       <Segmented
@@ -185,7 +187,7 @@ function ClipGroups() {
                 <span translate="no">{i + 1}</span>
                 <NumberField label={t("Point {index} X", { index: i + 1 })} value={point.x} min={0} max={100} unit="%" onChange={(x) => setPoint(point.id, { x })} />
                 <NumberField label={t("Point {index} Y", { index: i + 1 })} value={point.y} min={0} max={100} unit="%" onChange={(y) => setPoint(point.id, { y })} />
-                <button type="button" className="icon-button" disabled={clip.points.length <= 3} aria-label={t("Remove point {index}", { index: i + 1 })} title={clip.points.length <= 3 ? t("A polygon needs at least three points.") : t("Remove point {index}", { index: i + 1 })} onClick={() => removePoint(point.id)}>
+                <button type="button" className="icon-button" {...stopped(few, FEW)} aria-label={t("Remove point {index}", { index: i + 1 })} title={few ? t(FEW) : t("Remove point {index}", { index: i + 1 })} onClick={() => (few ? tell(FEW) : removePoint(point.id))}>
                   <Trash2 size={18} strokeWidth={2} aria-hidden="true" />
                 </button>
               </li>

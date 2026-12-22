@@ -29,11 +29,12 @@ describe("the shelf of saved designs", () => {
   it("adds what is new, counts what is known, and pushes nothing off a full shelf", () => {
     const shelf = [one("a", "Sea")];
     const { list, added, known, full } = mergeSaved(shelf, [one("z", "Sea"), one("a", "Fog", undefined, 3000)]);
-    expect([added, known, full]).toEqual([1, 1, 0]);
+    expect([added.length, known, full]).toEqual([1, 1, 0]);
+    expect(list.find((item) => item.id === added[0])?.name).toBe("Fog");
     expect(list.map((item) => item.name)).toEqual(["Fog", "Sea"]);
     expect(new Set(list.map((item) => item.id)).size).toBe(2);
     const crowded = Array.from({ length: MAX_SAVED }, (_, i) => one(`n${i}`, `Design ${i}`));
-    expect(mergeSaved(crowded, [one("late", "Late")])).toMatchObject({ added: 0, known: 0, full: 1 });
+    expect(mergeSaved(crowded, [one("late", "Late")])).toMatchObject({ added: [], known: 0, full: 1 });
   });
 
   it("finds every word in any order, without accents", () => {
