@@ -611,7 +611,7 @@ test("a phone 320 pixels wide holds the longest languages", async ({ page }) => 
   expect(found).toEqual([]);
 });
 
-/** The lamps of the home page that stand on its words, or on the plate with the code. */
+/** The lamps of the home page that stand on its words or on the plate with the code, and words that lie under that plate. */
 const lampsOnWords = (page: Page) =>
   page.evaluate(() => {
     const words = [...document.querySelectorAll(".hero h1 span, .hero-words p, .hero-plate")].map((part) => {
@@ -620,10 +620,11 @@ const lampsOnWords = (page: Page) =>
       range.selectNodeContents(part);
       return range.getBoundingClientRect();
     });
-    return [...document.querySelectorAll(".hero .lamp")].flatMap((lamp, i) => {
-      const a = lamp.getBoundingClientRect();
-      return words.some((b) => b.width > 0 && a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top) ? [`lamp ${i + 1} stands on something`] : [];
-    });
+    const meet = (a: DOMRect, b: DOMRect) => b.width > 0 && a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top;
+    const plate = words.pop();
+    const under = words.flatMap((line, i) => (plate && meet(plate, line) ? [`text ${i + 1} lies under the plate`] : []));
+    if (plate) words.push(plate);
+    return [...document.querySelectorAll(".hero .lamp")].flatMap((lamp, i) => (words.some((line) => meet(lamp.getBoundingClientRect(), line)) ? [`lamp ${i + 1} stands on something`] : [])).concat(under);
   });
 
 test("in no language stands a lamp on a word, or breaks the name of a tool", async ({ page }) => {

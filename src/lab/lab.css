@@ -1212,12 +1212,18 @@
   gap: 2px;
   margin-inline: -6px;
 }
-/* The longest word gets the most room, so that none has to break. */
-.corner-tools .door {
+/* The longest word gets the most room, and in a narrow panel the letters get smaller, so that none has to break. */
+.tools,
+.corner {
+  container-type: inline-size;
+}
+:is(.starts, .corner-tools) .door {
   flex: 1 1 auto;
-  font-size: clamp(11.5px, 3.4vw, 13px);
   overflow-wrap: normal;
   hyphens: manual;
+}
+html:not([lang="en"]) :is(.starts, .corner-tools) .door {
+  font-size: clamp(11px, 3.9cqw, 13px);
 }
 .corner-copy {
   display: flex;

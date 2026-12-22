@@ -27,6 +27,8 @@ function useText() {
 
 /** Room at each side for the button that folds the panel away. */
 const EDGE = 52;
+/** A word that would get smaller than this is broken instead. */
+const SMALLEST = 20;
 /** Shows a sample that is larger than the stage in a smaller scale. What is set stays what is copied. */
 function useFit() {
   const scene = useRef<HTMLDivElement>(null);
@@ -57,7 +59,7 @@ function useFit() {
       // Whole words first. Only one that would get tiny is broken.
       sample.style.overflowWrap = "";
       let scale = largest();
-      if (scale < 0.3) {
+      if (scale * parseFloat(getComputedStyle(sample).fontSize) < SMALLEST) {
         sample.style.overflowWrap = "anywhere";
         scale = largest();
       }

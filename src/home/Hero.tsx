@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useTheme } from "next-themes";
 import { type CSSProperties, useMemo, useRef, useState } from "react";
-import { type Area, coloursBelow, joined, mostReadable } from "@/engine/contrast";
+import { coloursBelow, joined, mostReadable } from "@/engine/contrast";
 import { meshLayers } from "@/engine/designs";
 import { MOMENTS, meshAt, meshMotionCss, writeMesh } from "@/engine/motion";
 import { getOutput } from "@/engine/output";
@@ -16,13 +16,12 @@ import { Code } from "@/ui/Code";
 import { Lamp } from "@/ui/Lamp";
 import { Segmented } from "@/ui/Segmented";
 import { useAlive, useMedia, useStill } from "@/ui/use-alive";
-import { useBelow } from "@/ui/use-below";
 import { useLocale } from "@/use-locale";
-import { useFloor } from "./use-floor";
+import { type Ground, useFloor } from "./use-floor";
 
 const EMPTY = defaultState();
 /** Until the real place of the words is measured. */
-const WORDS: Area = { left: 4, top: 10, width: 84, height: 45 };
+const FIRST: Omit<Ground, "taken"> = { width: 1440, height: 900, words: { left: 4, top: 10, width: 84, height: 45 } };
 
 export function Hero() {
   useLocale();
@@ -41,8 +40,8 @@ export function Hero() {
   const plate = useRef<HTMLDivElement>(null);
   // Where the style sheet puts the lamps, and where they go when the words of this language are in the way.
   const planned = (alive && rtl() ? PLACES_RTL : PLACES)[narrow ? "narrow" : "wide"];
-  const floor = useFloor(stage, words, plate);
-  const rested = useMemo(() => (floor ? stepAside(planned, floor) : planned), [planned, floor]);
+  const ground = useFloor(stage, words, plate);
+  const rested = useMemo(() => (ground ? stepAside(planned, ground) : planned), [planned, ground]);
   const places = moved ?? rested;
 
   const design = useMemo(() => {
@@ -55,13 +54,12 @@ export function Hero() {
   const css = useMemo(() => getOutput({ ...EMPTY, tool: "mesh", mesh: design }).css, [design]);
 
   // What the words lie on, and which colour reads best there.
-  const measured = useBelow(stage, words, WORDS);
   const best = useMemo(() => {
-    const { width, height, area } = measured;
+    const { width, height, words: area } = ground ?? FIRST;
     // While the light moves, the worst moment counts.
     const lights = design.motion.on ? MOMENTS.map((at) => meshAt(design, at)) : [design];
     return mostReadable(["#1b1430", "#ffffff"], joined(lights.map((light) => coloursBelow(meshLayers(light), light.base, width, height, area))));
-  }, [design, measured]);
+  }, [design, ground]);
 
   /** Takes the lamps where the movement has brought them, so that the one below the finger stays there. */
   const grab = (index: number) => {
@@ -88,8 +86,10 @@ export function Hero() {
         <h1>
           <span>Move the light.</span> <span>Copy the CSS.</span>
         </h1>
-        <p>Four lamps light this page. Drag one and the CSS follows.</p>
-        <p className="hero-measure">{t("The headline has a contrast of {ratio}:1, measured on the colours below it.", { ratio: best.contrast.toFixed(1) })}</p>
+        <div className="hero-text">
+          <p>Four lamps light this page. Drag one and the CSS follows.</p>
+          <p className="hero-measure">{t("The headline has a contrast of {ratio}:1, measured on the colours below it.", { ratio: best.contrast.toFixed(1) })}</p>
+        </div>
       </div>
       {places.map(({ x, y }, i) => (
         <Lamp
