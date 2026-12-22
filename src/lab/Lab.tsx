@@ -88,7 +88,7 @@ export function Lab() {
     const element = bar.current;
     if (!element) return;
     const root = document.documentElement.style;
-    const watcher = new ResizeObserver(() => root.setProperty("--barr", `${element.offsetHeight}px`));
+    const watcher = new ResizeObserver(() => root.setProperty("--bar", `${element.offsetHeight}px`));
     watcher.observe(element);
     return () => {
       watcher.disconnect();

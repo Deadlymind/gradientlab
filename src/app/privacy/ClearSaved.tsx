@@ -50,7 +50,7 @@ export function ClearSaved() {
         onClick: () => {
           // Something may have been saved in another tab since then.
           void changeShelf((now) => mergeSaved(now, before.list).list);
-          void writeKeys(before.work.slice(1)).then(
+          void writeKeys(before.work).then(
             () => setWork(before.work),
             () => undefined,
           );

@@ -43,7 +43,6 @@ export function PastePlate({ first, cut }: { first: string; /** There was more o
   const write = (next: string) => {
     setText(next);
     setOld(true);
-    setProblem(null);
   };
   const apply = () => {
     const pasted = readCss(text, target);
