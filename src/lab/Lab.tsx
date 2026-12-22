@@ -82,6 +82,19 @@ export function Lab() {
   useEffect(() => {
     latest.current = state;
   });
+  // Messages stand right above the bar, however many lines it has.
+  const bar = useRef<HTMLElement>(null);
+  useEffect(() => {
+    const element = bar.current;
+    if (!element) return;
+    const root = document.documentElement.style;
+    const watcher = new ResizeObserver(() => root.setProperty("--bar", `${element.offsetHeight}px`));
+    watcher.observe(element);
+    return () => {
+      watcher.disconnect();
+      root.removeProperty("--bar");
+    };
+  }, []);
 
   // One drag is one step to undo: its first change makes the step, and the others go into it.
   const held = useRef<"no" | "first" | "going">("no");
@@ -295,7 +308,7 @@ export function Lab() {
               <Start icon={ClipboardPaste} label="Paste CSS" pressed={drawer === "paste"} onClick={() => open(drawer === "paste" ? null : "paste")} />
             </div>
           </div>
-          <section className="bar" aria-label={t("Main settings")}>
+          <section ref={bar} className="bar" aria-label={t("Main settings")}>
             {PARTS[state.tool].bar}
           </section>
           <section className="panel" aria-label={t("All settings")}>

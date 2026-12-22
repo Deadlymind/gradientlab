@@ -730,10 +730,20 @@ test("what is pressed stays below the pointer, and no message lies over a plate"
     expect(await moved(save, () => save.click()), next).toBe(0);
   }
   await expect(page.locator(".shelf li")).toHaveCount(5);
+  // Below the pointer it stays for as long as this looks at it.
+  await page.locator(".k-toast").first().hover();
   const message = await page.locator(".k-toast").first().boundingBox();
   const beside = await plate.boundingBox();
   expect((message?.x ?? 0) + (message?.width ?? 9999)).toBeLessThanOrEqual(beside?.x ?? 0);
   await shoot(page, "lab-kept-desktop");
+  // Nor over the line with the stops, which has more rows in a narrow window and while something moves.
+  await page.setViewportSize({ width: 1024, height: 768 });
+  await page.waitForTimeout(300);
+  const above = await page.locator(".k-toast").first().boundingBox();
+  const bar = await page.locator(".bar").boundingBox();
+  expect(bar?.height).toBeGreaterThan(190);
+  expect((above?.y ?? 0) + (above?.height ?? 9999)).toBeLessThanOrEqual(bar?.y ?? 0);
+  await page.setViewportSize(sizes.desktop);
   const search = plate.getByRole("searchbox", { name: "Search designs" });
   expect(await moved(search, () => search.pressSequentially("har"))).toBe(0);
   await expect(page.locator(".shelf li")).toHaveCount(2);
@@ -752,10 +762,10 @@ test("what is pressed stays below the pointer, and no message lies over a plate"
   const css = page.getByRole("textbox", { name: "CSS to parse" });
   await css.fill("nothing");
   const read = plate.getByRole("button", { name: "Edit this CSS" });
-  expect(await moved(read, () => read.click())).toBe(0);
+  expect(await moved(css, () => read.click())).toBe(0);
   await expect(plate.locator(".problem")).toBeVisible();
   // Typing takes the remark away, but not its room.
-  expect(await moved(css, () => css.press("a"))).toBe(0);
+  expect(await moved(read, () => css.press("a"))).toBe(0);
   await expect(plate.locator(".problem")).toBeHidden();
 });
 

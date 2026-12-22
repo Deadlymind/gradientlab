@@ -5,12 +5,7 @@
 :root:has(.lab) {
   /* On the free side of the light: a plate stands on the other one. */
   --k-toast-align: start;
-  --k-toast-bottom: 172px;
-}
-@media (min-width: 961px) {
-  :root:has(.lab .transport) {
-    --k-toast-bottom: 220px;
-  }
+  --k-toast-bottom: calc(var(--bar, 158px) + 14px);
 }
 .lab {
   --side: 368px;
@@ -1328,12 +1323,18 @@ html:not([lang="en"]) :is(.starts, .corner-tools) .door {
   gap: 16px;
 }
 /*
-  A plate stands on its lower edge, so it grows upwards. These two change their length while they are used, and keep
-  their height for that reason: what was pressed at their top stays below the pointer.
+  A plate stands on its lower edge, so it grows upwards. These three change their length while they are used, and keep
+  their height for that reason: what was pressed or written at their top stays where it is.
 */
 @media (min-width: 961px) {
-  .lab:is([data-drawer="code"], [data-drawer="saved"]) .plates {
+  .lab[data-drawer="code"] .plates {
     height: max(520px, 60%);
+  }
+  .lab[data-drawer="saved"] .plates {
+    height: max(600px, 66%);
+  }
+  .lab[data-drawer="paste"] .plates {
+    height: max(680px, 66%);
   }
   .plate:is(.plate-code, .plate-saved) {
     display: flex;
@@ -1345,6 +1346,15 @@ html:not([lang="en"]) :is(.starts, .corner-tools) .door {
   .plate.plate-code > .code {
     flex: 1 0 96px;
     max-height: none;
+  }
+  .plate.plate-saved > .empty {
+    flex: 1 0 auto;
+    align-content: center;
+    justify-items: center;
+    text-align: center;
+  }
+  .plate-saved > .empty p {
+    max-width: 34ch;
   }
   .plate-end {
     margin-top: auto;

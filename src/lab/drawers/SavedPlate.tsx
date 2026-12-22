@@ -1,5 +1,5 @@
 "use client";
-import { Download, FolderOpen, Pencil, Trash2 } from "lucide-react";
+import { Bookmark, Download, FolderOpen, Pencil, Trash2 } from "lucide-react";
 import { type FormEvent, useEffect, useRef, useState } from "react";
 import { uid } from "@/engine/gradient";
 import { MAX_NAME, MAX_SAVED, type Saved, findSaved, sameWork, writeSaved } from "@/engine/saved";
@@ -172,7 +172,10 @@ export function SavedPlate() {
       ) : null}
       {searching && list.length ? <input ref={search} type="search" className="grow" data-search-field="" aria-label="Search designs" placeholder="Search designs" value={query} onChange={(event) => setQuery(event.target.value)} /> : null}
       {!ready ? null : !list.length ? (
-        <p className="hint">Nothing saved yet. Designs you save appear here, ready to reload.</p>
+        <div className="empty">
+          <Bookmark size={34} strokeWidth={1.75} aria-hidden="true" />
+          <p className="hint">Nothing saved yet. Designs you save appear here, ready to reload.</p>
+        </div>
       ) : (
         <>
           <p className="sr" role="status">
