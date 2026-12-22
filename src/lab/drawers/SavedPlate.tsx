@@ -127,7 +127,7 @@ export function SavedPlate() {
 
   const keep = async (event: FormEvent) => {
     event.preventDefault();
-    if (why && name === "never") return tell(why);
+    if (why) return tell(why);
     const item = shelved({ tool, data: state[tool] } as ToolData, uid(), name.trim().slice(0, MAX_NAME));
     let fits = true;
     // Another tab may have filled the shelf in the meantime. The plate says so as soon as it knows.
@@ -170,7 +170,7 @@ export function SavedPlate() {
           <span>{asSaved}</span>
         </p>
       ) : null}
-      {searching && list.length > 4 ? <input ref={search} type="search" className="grow" data-search-field="" aria-label="Search designs" placeholder="Search designs" value={query} onChange={(event) => setQuery(event.target.value)} /> : null}
+      {searching && list.length ? <input ref={search} type="search" className="grow" data-search-field="" aria-label="Search designs" placeholder="Search designs" value={query} onChange={(event) => setQuery(event.target.value)} /> : null}
       {!ready ? null : !list.length ? (
         <div className="empty">
           <Bookmark size={34} strokeWidth={1.75} aria-hidden="true" />

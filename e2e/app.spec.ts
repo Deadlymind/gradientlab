@@ -763,6 +763,8 @@ test("what is pressed stays below the pointer, and no message lies over a plate"
   await still("width", width, () => width.fill("5000"));
   await expect(plate).toContainText("25 million pixels are too many for some phones.");
 
+  // In a tall window, because in a low one this plate has no room left to grow.
+  await page.setViewportSize({ width: 1920, height: 1080 });
   await page.getByRole("button", { name: "Paste CSS", exact: true }).click();
   const css = page.getByRole("textbox", { name: "CSS to parse" });
   const read = plate.getByRole("button", { name: "Edit this CSS" });

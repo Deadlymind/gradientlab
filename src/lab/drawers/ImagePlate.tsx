@@ -127,8 +127,7 @@ export function ImagePlate() {
       {/* One takes the place of the other, so that the fields above stay where they are while somebody types. */}
       {size.w * size.h > LARGE ? (
         <p className="hint">{t("{count} million pixels are too many for some phones.", { count: number(Math.round((size.w * size.h) / 1e6)) })}</p>
-      ) : null}
-      {conic ? null : (
+      ) : conic ? null : (
         <p className="hint">The image is drawn on your device at the exact pixel size you choose.</p>
       )}
     </Plate>
