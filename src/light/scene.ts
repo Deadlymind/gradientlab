@@ -18,10 +18,10 @@ export const REACH = [57, 62, 61, 68] as const;
 /** Where they stand before anybody touches them: never on a word, on a wide and on a narrow screen. */
 export const PLACES: Record<Room, readonly Place[]> = {
   wide: [
-    { x: 37, y: 63 },
-    { x: 7, y: 84 },
-    { x: 73, y: 49 },
-    { x: 93, y: 20 },
+    { x: 42, y: 70 },
+    { x: 7, y: 86 },
+    { x: 75, y: 51 },
+    { x: 94, y: 17 },
   ],
   narrow: [
     { x: 37, y: 55 },

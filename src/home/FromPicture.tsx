@@ -17,13 +17,15 @@ type Kind = "gradient" | "mesh";
 type Shown = { readings: Readings; picture: OpenedPicture | null };
 
 const EXAMPLE = { width: 1800, height: 1125 };
+/** So much of the width shows the picture at first: in the example the sun is still in it. */
+const START = 71;
 
 /** A picture, and the gradient that the engine has found in it, in the same place at the same size. */
 export function FromPicture({ example }: { example: Readings }) {
   useLocale();
   const [{ readings, picture }, setShown] = useState<Shown>({ readings: example, picture: null });
   const [kind, setKind] = useState<Kind>("gradient");
-  const [split, setSplit] = useState(50);
+  const [split, setSplit] = useState(START);
   const [busy, setBusy] = useState(false);
   const dragging = useRef(false);
   const job = useRef<AbortController | null>(null);
@@ -47,7 +49,7 @@ export function FromPicture({ example }: { example: Readings }) {
         const found = await readPicture(opened.pixels, "auto", mine.signal);
         if (found) {
           setShown({ readings: found, picture: opened });
-          setSplit(50);
+          setSplit(START);
         } else {
           URL.revokeObjectURL(opened.url);
           toast.error("This picture is completely transparent, so there is no colour to read.");

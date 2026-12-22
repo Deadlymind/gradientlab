@@ -132,7 +132,7 @@ h3 {
   overflow-wrap: break-word;
 }
 h1 {
-  font-size: clamp(52px, 9.6vw, 168px);
+  font-size: clamp(52px, min(12.4vw, 21svh), 240px);
   line-height: 0.88;
   letter-spacing: -0.055em;
 }
@@ -449,9 +449,15 @@ p {
   box-shadow: 0 0 0 9px #ffffff;
 }
 
+code,
+kbd,
+pre {
+  font-family: var(--code);
+  font-size: 1em;
+}
 .code {
   overflow: auto;
-  font: 400 13.5px/1.6 var(--code);
+  font: 400 13px/1.65 var(--code);
   white-space: pre;
   tab-size: 2;
   text-align: left;

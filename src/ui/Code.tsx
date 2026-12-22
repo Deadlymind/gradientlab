@@ -4,6 +4,9 @@ import { t } from "@/i18n";
 
 const COLOURS = /(#[0-9a-f]{3,8}\b|(?:rgba?|oklab|oklch|hsla?)\([^()]*\))/gi;
 
+/** Nothing to see in a colour that is completely see-through. */
+const clear = (colour: string) => /^#[0-9a-f]{6}00$|[,/] ?0\)$/i.test(colour);
+
 /** Code with a dot of paint in front of every colour. Lines in `marked` stand out. */
 export function Code({ text, marked, className = "", label }: { text: string; marked?: (line: string, index: number) => boolean; className?: string; label?: string }) {
   return (
@@ -13,7 +16,7 @@ export function Code({ text, marked, className = "", label }: { text: string; ma
         {text.split("\n").map((line, index) => (
           <span key={index} className="code-line" data-on={marked?.(line, index) || undefined}>
             {line.split(COLOURS).map((part, i) =>
-              i % 2 ? (
+              i % 2 && !clear(part) ? (
                 <span key={i} className="code-colour" style={{ "--paint": part } as CSSProperties}>
                   {part}
                 </span>

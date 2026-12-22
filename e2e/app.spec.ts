@@ -1,0 +1,438 @@
+// The lab as people use it: change the light, take the code, the picture or the link, and find everything again.
+import { readFile } from "node:fs/promises";
+import AxeBuilder from "@axe-core/playwright";
+import { type Download, type Locator, type Page, expect, test } from "@playwright/test";
+import { png } from "./samples";
+import { overflow, settle, shoot, sizes, watch } from "./site";
+
+const TOOLS = ["Gradient", "Mesh", "Box shadow", "Text", "Glass", "Shape"] as const;
+
+const open = async (page: Page, address = "/lab/") => {
+  await page.goto(address);
+  await settle(page);
+};
+const light = (page: Page) => page.locator('.stage [data-preview]').first();
+const paintOf = (part: Locator) => part.evaluate((one) => getComputedStyle(one).backgroundImage);
+const clipboard = (page: Page) => page.evaluate(() => navigator.clipboard.readText());
+const tool = (page: Page, name: (typeof TOOLS)[number]) => page.getByRole("radio", { name, exact: true }).check({ force: true });
+/** The code as somebody would paste it. */
+const copied = async (page: Page, button = "Copy CSS"): Promise<string> => {
+  await page.evaluate(() => navigator.clipboard.writeText(""));
+  await page.getByRole("button", { name: button, exact: true }).click();
+  await expect.poll(() => clipboard(page)).not.toBe("");
+  return clipboard(page);
+};
+const drag = async (page: Page, part: Locator, dx: number, dy: number) => {
+  const box = await part.boundingBox();
+  if (!box) throw new Error("Nothing to drag");
+  const [x, y] = [box.x + box.width / 2, box.y + box.height / 2];
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  await page.mouse.move(x + dx / 2, y + dy / 2, { steps: 4 });
+  await page.mouse.move(x + dx, y + dy, { steps: 4 });
+  await page.mouse.up();
+};
+/** Opens a downloaded picture and reads some of its pixels, given in shares of its size. */
+const pixels = async (page: Page, download: Download, places: [number, number][]) => {
+  const bytes = await readFile(await download.path());
+  return page.evaluate(
+    async ([data, spots]) => {
+      const image = await createImageBitmap(await (await fetch(data as string)).blob());
+      const canvas = new OffscreenCanvas(image.width, image.height);
+      const context = canvas.getContext("2d");
+      context?.drawImage(image, 0, 0);
+      return { width: image.width, height: image.height, colours: (spots as [number, number][]).map(([x, y]) => [...(context?.getImageData(Math.floor(x * (image.width - 1)), Math.floor(y * (image.height - 1)), 1, 1).data ?? [])]) };
+    },
+    [`data:image/png;base64,${bytes.toString("base64")}`, places] as const,
+  );
+};
+const near = (found: number[], wanted: number[], by = 6) => expect(found.every((value, i) => Math.abs(value - wanted[i]) <= by), `${found} is close to ${wanted}`).toBe(true);
+const redToBlue = { name: "sea.png", mimeType: "image/png", buffer: png(160, 100, (x) => [255 - (x * 255) / 159, 40, (x * 255) / 159, 255]).buffer };
+
+for (const size of ["desktop", "phone"] as const) {
+  test(`a gradient on a ${size}: edit, undo, redo, copy, reload`, async ({ page }) => {
+    const problems = watch(page);
+    await page.setViewportSize(sizes[size]);
+    await open(page);
+    const before = await paintOf(light(page));
+    expect(before).toContain("135deg in oklch");
+    expect(await copied(page)).toContain("linear-gradient(135deg in oklch, #5b2bff 0%, #00c2ff 55%, #b6ff3c 100%)");
+
+    // A whole drag is one step, however many moves it had.
+    await drag(page, page.getByRole("slider", { name: "Gradient angle" }).first(), 90, -60);
+    const turned = await paintOf(light(page));
+    expect(turned).not.toBe(before);
+    await page.getByRole("button", { name: "Undo" }).click();
+    expect(await paintOf(light(page))).toBe(before);
+    await expect(page.getByRole("button", { name: "Undo" })).toBeDisabled();
+    await page.getByRole("button", { name: "Redo" }).click();
+    expect(await paintOf(light(page))).toBe(turned);
+    const code = await copied(page);
+    expect(code).not.toContain("135deg");
+
+    // Reloaded right after the last change: nothing is lost.
+    await page.getByRole("slider", { name: "Gradient angle" }).first().focus();
+    await page.keyboard.press("Shift+ArrowRight");
+    const last = await paintOf(light(page));
+    expect(last).not.toBe(turned);
+    await page.reload();
+    await settle(page);
+    await expect.poll(() => paintOf(light(page))).toBe(last);
+    expect(await overflow(page)).toEqual([]);
+    expect(problems).toEqual([]);
+  });
+}
+
+test("the stops: add, move, type, swap, reverse, mirror, space, remove", async ({ page }) => {
+  await open(page, `/lab/`);
+  const stops = page.locator(".stop");
+  await expect(stops).toHaveCount(3);
+  const strip = page.getByRole("button", { name: "Click to add a colour stop" });
+  const box = await strip.boundingBox();
+  await strip.click({ position: { x: (box?.width ?? 0) * 0.25, y: 20 } });
+  await expect(stops).toHaveCount(4);
+  await expect(page.locator(".stop[data-chosen]")).toHaveAttribute("aria-valuenow", "25");
+
+  // Arrows, with Shift in larger steps, and typing key by key with a decimal comma.
+  await page.locator(".stop[data-chosen]").focus();
+  await page.keyboard.press("ArrowRight");
+  await page.keyboard.press("Shift+ArrowRight");
+  await expect(page.locator(".stop[data-chosen]")).toHaveAttribute("aria-valuenow", "36");
+  const place = page.locator(".ruler-fields").getByRole("spinbutton", { name: "Position" });
+  await place.click();
+  await page.keyboard.type("12,5");
+  await expect(place).toHaveValue("12,5");
+  await expect(page.locator(".stop[data-chosen]")).toHaveAttribute("aria-valuenow", "12.5");
+  await place.fill("400");
+  await place.blur();
+  await expect(place).toHaveValue("100");
+
+  const colour = page.locator(".ruler-fields .colour-text");
+  await colour.click();
+  await page.keyboard.type("tomato");
+  await expect(colour).toHaveValue("tomato");
+  await colour.blur();
+  await expect(colour).toHaveValue("#ff6347");
+
+  await page.locator(".stop[data-chosen]").focus();
+  await page.keyboard.press("Delete");
+  await expect(stops).toHaveCount(3);
+  await expect(page.locator(".stop[data-chosen]")).toBeFocused();
+
+  const ops = page.locator(".bar");
+  await ops.getByRole("button", { name: "Reverse" }).click();
+  expect(await copied(page)).toContain("#b6ff3c 0%, #00c2ff 45%, #5b2bff 100%");
+  await ops.getByRole("button", { name: "Space evenly" }).click();
+  expect(await copied(page)).toContain("#b6ff3c 0%, #00c2ff 50%, #5b2bff 100%");
+  await stops.first().focus();
+  await ops.getByRole("button", { name: "Swap" }).click();
+  expect(await copied(page)).toContain("#00c2ff 0%, #b6ff3c 50%, #5b2bff 100%");
+  await ops.getByRole("button", { name: "Mirror" }).click();
+  expect(await copied(page)).toContain("#00c2ff 0%, #b6ff3c 25%, #5b2bff 50%, #b6ff3c 75%, #00c2ff 100%");
+});
+
+test("a mesh: lamps by mouse and by keyboard, added, chosen and removed", async ({ page }) => {
+  await open(page, "/lab/?tool=mesh");
+  await expect(page).toHaveURL(/\/lab\/$/);
+  const lamps = page.locator(".stage .lamp");
+  const count = await lamps.count();
+  const before = await paintOf(light(page));
+  await drag(page, lamps.first(), 120, 90);
+  expect(await paintOf(light(page))).not.toBe(before);
+  await page.getByRole("button", { name: "Undo" }).click();
+  expect(await paintOf(light(page))).toBe(before);
+
+  const stage = page.locator(".scene");
+  await stage.dblclick({ position: { x: 500, y: 90 } });
+  await expect(lamps).toHaveCount(count + 1);
+  await expect(page.locator(".stage .lamp[data-selected]")).toHaveCount(1);
+  await page.locator(".stage .lamp[data-selected]").focus();
+  await page.keyboard.press("Delete");
+  await expect(lamps).toHaveCount(count);
+  await page.keyboard.press("ArrowDown");
+  expect(await copied(page)).toMatch(/^\.mesh \{\n {2}background-color: #/);
+});
+
+test("movement: two states, run on the stage and written as keyframes", async ({ page }) => {
+  await open(page);
+  await page.locator(".group", { hasText: "Motion" }).locator("summary").click();
+  await page.getByRole("switch", { name: "Move between two states" }).click();
+  // It runs at once, and the handles are out of the way.
+  await expect(page.getByRole("button", { name: "Pause" })).toBeVisible();
+  await expect(page.locator(".stage .lamp")).toHaveCount(0);
+  const one = await paintOf(light(page));
+  await expect.poll(() => paintOf(light(page))).not.toBe(one);
+
+  await page.locator(".transport").getByRole("radio", { name: "Start" }).check({ force: true });
+  expect(await paintOf(light(page))).toContain("135deg");
+  await page.locator(".transport").getByRole("radio", { name: "End" }).check({ force: true });
+  expect(await paintOf(light(page))).toContain("225deg");
+  await page.locator(".ruler-fields .colour-text").fill("#ff0000");
+  const code = await copied(page);
+  expect(code).toContain("@property --gradient-angle");
+  expect(code).toContain("@keyframes gradient-moves");
+  expect(code).toContain("--gradient-angle: 225deg");
+  expect(code).toContain("@media (prefers-reduced-motion: reduce)");
+  expect(code).toContain("#5b2bff");
+
+  // The copied code does on a page of its own what the stage shows.
+  await page.setContent(`<style>${code}\n.gradient { height: 200px; animation-play-state: paused !important; animation-delay: -8s !important; animation-timing-function: linear !important }</style><div class="gradient"></div>`);
+  expect(await page.locator(".gradient").evaluate((part) => getComputedStyle(part).getPropertyValue("--gradient-angle"))).toBe("225deg");
+});
+
+test("a picture becomes a gradient and a mesh", async ({ page }) => {
+  await open(page);
+  await page.getByRole("button", { name: "Picture", exact: true }).click();
+  await page.locator('input[type="file"]').setInputFiles(redToBlue);
+  const use = page.getByRole("button", { name: /Use the gradient/ });
+  await expect(use).toBeVisible();
+  await use.click();
+  const code = await copied(page);
+  const [, angle, first, last] = /linear-gradient\((\d+)deg.*?(#[0-9a-f]{6}) 0%.*(#[0-9a-f]{6}) 100%/.exec(code) ?? [];
+  // From red to blue or from blue to red, but level in any case.
+  expect(["90", "270"]).toContain(angle);
+  const ends = angle === "90" ? [first, last] : [last, first];
+  near([1, 3, 5].map((at) => Number.parseInt(ends[0].slice(at, at + 2), 16)), [255, 40, 0], 40);
+  near([1, 3, 5].map((at) => Number.parseInt(ends[1].slice(at, at + 2), 16)), [0, 40, 255], 40);
+  await page.getByRole("button", { name: /Use the mesh/ }).click();
+  await expect(page.getByRole("radio", { name: "Mesh", exact: true })).toBeChecked();
+});
+
+test("a PNG and an SVG in the size that was asked for", async ({ page }) => {
+  await open(page);
+  await page.getByRole("button", { name: "Paste CSS" }).click();
+  await page.getByRole("textbox", { name: "CSS to parse" }).fill("linear-gradient(90deg, #ff0000 0%, #ff0000 50%, #0000ff 50%, #0000ff 100%)");
+  await page.keyboard.press("Control+Enter");
+  await page.getByRole("button", { name: "Image", exact: true }).click();
+  const wide = page.getByRole("spinbutton", { name: "Width in pixels" });
+  await wide.fill("200");
+  await page.getByRole("spinbutton", { name: "Height in pixels" }).fill("80");
+  const [download] = await Promise.all([page.waitForEvent("download"), page.getByRole("button", { name: "Download PNG" }).click()]);
+  expect(download.suggestedFilename()).toBe("gradient-200x80.png");
+  const { width, height, colours } = await pixels(page, download, [[0, 0], [0.48, 1], [0.52, 0], [1, 1]]);
+  expect([width, height]).toEqual([200, 80]);
+  expect(colours).toEqual([[255, 0, 0, 255], [255, 0, 0, 255], [0, 0, 255, 255], [0, 0, 255, 255]]);
+  const [drawing] = await Promise.all([page.waitForEvent("download"), page.getByRole("button", { name: "Download SVG" }).click()]);
+  const text = await readFile(await drawing.path(), "utf8");
+  expect(text).toContain('viewBox="0 0 200 80"');
+  expect(text).toContain("linearGradient");
+});
+
+test("designs are saved with a name, found, renamed, deleted, brought back, exported and imported", async ({ page }) => {
+  await open(page);
+  await page.keyboard.press("Control+s");
+  await page.getByRole("textbox", { name: "Name for this design" }).fill("Sea at noon");
+  await page.keyboard.press("Enter");
+  const shelf = page.locator(".shelf");
+  await expect(shelf.getByText("Sea at noon")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(page.locator(".plate")).toHaveCount(0);
+  await tool(page, "Glass");
+  await page.reload();
+  await settle(page);
+  await expect(page.getByRole("radio", { name: "Glass", exact: true })).toBeChecked();
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await shelf.getByRole("button", { name: /Sea at noon/ }).first().click();
+  await expect(page.getByRole("radio", { name: "Gradient", exact: true })).toBeChecked();
+
+  await shelf.getByRole("button", { name: "Rename Sea at noon" }).click();
+  await page.keyboard.type("Sea at night");
+  await page.keyboard.press("Enter");
+  await expect(shelf.getByText("Sea at night")).toBeVisible();
+  const [file] = await Promise.all([page.waitForEvent("download"), page.getByRole("button", { name: "Export all" }).click()]);
+  const exported = await readFile(await file.path(), "utf8");
+  expect(JSON.parse(exported)).toMatchObject({ app: "gradientlab", designs: [{ name: "Sea at night", tool: "gradient" }] });
+
+  await shelf.getByRole("button", { name: "Delete Sea at night" }).click();
+  await expect(shelf).toHaveCount(0);
+  await page.locator(".k-toast").getByRole("button", { name: "Undo" }).click();
+  await expect(shelf.getByText("Sea at night")).toBeVisible();
+  await shelf.getByRole("button", { name: "Delete Sea at night" }).click();
+  await expect(shelf).toHaveCount(0);
+  await page.locator('input[type="file"]').setInputFiles({ name: "designs.json", mimeType: "application/json", buffer: Buffer.from(exported) });
+  await expect(shelf.getByText("Sea at night")).toBeVisible();
+  await page.locator('input[type="file"]').setInputFiles({ name: "other.json", mimeType: "application/json", buffer: Buffer.from('{"a":1}') });
+  await expect(page.locator(".k-toasts")).toContainText("There are no designs from GradientLab in this file.");
+});
+
+test("pasted CSS opens where it belongs, and what cannot be read is said", async ({ page }) => {
+  await open(page);
+  await page.getByRole("button", { name: "Paste CSS" }).click();
+  const field = page.getByRole("textbox", { name: "CSS to parse" });
+  await field.fill("nothing to see here");
+  await page.getByRole("button", { name: "Edit this CSS" }).click();
+  await expect(page.locator(".problem")).toBeVisible();
+  await field.fill("box-shadow: 0 1px 2px rgba(0,0,0,.08), 0 12px 32px -4px rgba(0,0,0,.24)");
+  await page.getByRole("button", { name: "Edit this CSS" }).click();
+  await expect(page.getByRole("radio", { name: "Box shadow", exact: true })).toBeChecked();
+  expect(await copied(page)).toContain("0 12px 32px -4px rgba(0, 0, 0, 0.24)");
+
+  // Pasted anywhere on the page, it is offered in the same place.
+  await page.evaluate(() => {
+    const data = new DataTransfer();
+    data.setData("text/plain", "radial-gradient(circle at 20% 30%, #ff0 0%, #00f 100%)");
+    document.body.dispatchEvent(new ClipboardEvent("paste", { clipboardData: data, bubbles: true, cancelable: true }));
+  });
+  await expect(field).toHaveValue(/radial-gradient/);
+  await page.getByRole("button", { name: "Edit this CSS" }).click();
+  expect(await copied(page)).toContain("radial-gradient(circle at 20% 30%, #ffff00 0%, #0000ff 100%)");
+});
+
+test("a link carries the design past the server, and old links still open", async ({ page, context }) => {
+  await open(page, "/lab/?preset=Peach%20Fizz");
+  await expect.poll(() => paintOf(light(page))).toContain("rgb(255, 236, 210)");
+  await page.getByRole("button", { name: "Link", exact: true }).click();
+  await expect.poll(() => clipboard(page)).toContain("/lab/#d=");
+  const link = await clipboard(page);
+
+  const other = await context.newPage();
+  const asked: string[] = [];
+  other.on("request", (request) => asked.push(request.url()));
+  await other.goto(new URL(link).pathname + new URL(link).hash);
+  await settle(other);
+  await expect.poll(() => paintOf(light(other))).toContain("rgb(255, 236, 210)");
+  expect(asked.filter((address) => address.includes("d="))).toEqual([]);
+  await expect(other).toHaveURL(/\/lab\/$/);
+
+  const old = await context.newPage();
+  await old.goto(`/lab/?d=${link.split("#d=")[1]}`);
+  await settle(old);
+  await expect.poll(() => paintOf(light(old))).toContain("rgb(255, 236, 210)");
+  await old.goto("/lab/#d=broken");
+  await expect(old.locator(".k-toasts")).toContainText("This link is damaged");
+});
+
+test("the work and the favourites of the lab before this one are taken over", async ({ page }) => {
+  await page.goto("/faq/");
+  await page.evaluate(() => {
+    const layer = { type: "linear", angle: 45, stops: [{ id: "a", color: "#112233", alpha: 1, pos: 0 }, { id: "b", color: "#ddeeff", alpha: 1, pos: 100 }] };
+    localStorage.setItem("gradientlab:state:v1", JSON.stringify({ tool: "gradient", gradient: { layers: [layer] } }));
+    localStorage.setItem("gradientlab:favourites:v1", JSON.stringify([{ id: "old", name: "An old one", at: 1700000000000, tool: "gradient", data: { layers: [layer] } }]));
+  });
+  await open(page);
+  await expect.poll(() => paintOf(light(page))).toContain("45deg");
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(page.locator(".shelf").getByText("An old one")).toBeVisible();
+  await expect.poll(() => page.evaluate(() => Object.keys(localStorage).filter((key) => key.startsWith("gradientlab:")))).toEqual([]);
+});
+
+test("the text check measures the headline and can make it readable", async ({ page }) => {
+  await open(page, "/lab/?preset=Pie%20Chart");
+  await page.locator(".group", { hasText: "Text check" }).locator("summary").click();
+  await page.getByRole("switch", { name: "Lay a headline over it" }).click();
+  const headline = page.locator(".headline p");
+  await expect(headline).toHaveText("Can you read this?");
+  await page.getByRole("radio", { name: "My own" }).check({ force: true });
+  await page.locator(".group", { hasText: "Text check" }).getByRole("textbox", { name: "Text colour" }).fill("#ffffff");
+  await expect(page.locator(".verdict")).toContainText("Too faint");
+  await page.getByRole("button", { name: "Add a veil that makes it readable" }).click();
+  await expect(page.locator(".verdict")).toContainText("Readable where it stands");
+  expect(await copied(page)).toMatch(/linear-gradient\(rgba\(0, 0, 0, 0\.\d+\), rgba\(0, 0, 0, 0\.\d+\)\)/);
+  await drag(page, headline, 60, 80);
+  await page.getByRole("button", { name: "Undo" }).click();
+  await expect(page.getByRole("button", { name: "Redo" })).toBeEnabled();
+});
+
+test("every other tool writes what it shows", async ({ page }) => {
+  await open(page);
+  await tool(page, "Box shadow");
+  await page.locator(".bar").getByRole("spinbutton", { name: "Elevation" }).fill("60");
+  const shadow = await copied(page);
+  expect(shadow).toMatch(/^\.shadow \{\n {2}box-shadow:/);
+  expect(await page.locator(".shadow-box").evaluate((box) => getComputedStyle(box).boxShadow)).toContain("60px");
+  expect(shadow).toContain("60px");
+
+  await tool(page, "Text");
+  await page.getByRole("textbox", { name: "Sample text" }).fill("Hello");
+  await expect(page.locator(".text-sample")).toHaveText("Hello");
+  await page.getByRole("button", { name: "Neon" }).click();
+  expect(await copied(page)).toContain("text-shadow:");
+
+  await tool(page, "Glass");
+  await page.locator(".bar").getByRole("spinbutton", { name: "Backdrop blur" }).fill("30");
+  expect(await copied(page)).toContain("backdrop-filter: blur(30px)");
+  expect(await page.locator(".glass-card").evaluate((card) => getComputedStyle(card).backdropFilter)).toContain("blur(30px)");
+
+  await tool(page, "Shape");
+  await drag(page, page.getByRole("slider", { name: "Top edge handle" }).first(), 40, 0);
+  expect(await copied(page)).toMatch(/border-radius: \d+% \d+% \d+% \d+% \/ /);
+  await page.getByRole("radio", { name: "Clip-path" }).check({ force: true });
+  await page.getByRole("button", { name: "Star" }).click();
+  await expect(page.locator(".shape-box .lamp")).toHaveCount(10);
+  expect(await copied(page)).toContain("clip-path: polygon(50% 0%, 61% 35%");
+});
+
+test("the light of the home page moves with the arrow keys, and goes to the lab", async ({ page }) => {
+  await page.goto("/");
+  await settle(page);
+  const code = page.locator(".hero .code");
+  const before = await code.innerText();
+  await page.locator(".hero .lamp").first().focus();
+  await page.keyboard.press("Shift+ArrowRight");
+  await page.keyboard.press("ArrowUp");
+  const after = await code.innerText();
+  expect(after).not.toBe(before);
+  const place = /at (\d+)% (\d+)%/.exec(after);
+  await page.getByRole("link", { name: "Open this in the lab" }).click();
+  await expect(page).toHaveURL(/\/lab\/$/);
+  await expect.poll(() => paintOf(light(page))).toContain(`${place?.[1]}% ${place?.[2]}%`);
+});
+
+test("saved work can be cleared, and comes back when that was a mistake", async ({ page }) => {
+  await open(page);
+  await page.keyboard.press("Control+s");
+  await page.getByRole("textbox", { name: "Name for this design" }).fill("Kept");
+  await page.keyboard.press("Enter");
+  await expect(page.locator(".shelf").getByText("Kept")).toBeVisible();
+  await page.goto("/privacy/");
+  await settle(page);
+  await expect(page.locator(".kept")).toContainText("1 saved design");
+  await page.getByRole("button", { name: "Clear saved work" }).click();
+  await expect(page.locator(".kept")).toContainText("Right now this browser keeps nothing of yours.");
+  await page.locator(".k-toast").getByRole("button", { name: "Undo" }).click();
+  await expect(page.locator(".kept")).toContainText("1 saved design");
+});
+
+const accessible = async (page: Page) => {
+  const { violations } = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"]).analyze();
+  return violations.map((found) => `${found.id}: ${found.nodes.slice(0, 5).map((node) => `${node.target.join(" ")} ${node.any[0]?.message ?? node.all[0]?.message ?? ""}`).join(" | ")}`);
+};
+
+for (const size of ["desktop", "phone"] as const) {
+  test(`every tool and every plate on a ${size}`, async ({ page }) => {
+    test.setTimeout(150_000);
+    await page.setViewportSize(sizes[size]);
+    await page.emulateMedia({ colorScheme: size === "phone" ? "dark" : "light", reducedMotion: "reduce" });
+    await open(page);
+    const found: string[] = [];
+    const look = async (name: string) => {
+      await page.waitForTimeout(150);
+      found.push(...(await accessible(page)).map((problem) => `${name}: ${problem}`), ...(await overflow(page)).map((problem) => `${name}: ${problem}`));
+      await shoot(page, `lab-${name}-${size}`);
+      if (size === "phone") await shoot(page, `lab-${name}-${size}-whole`, true);
+    };
+    for (const name of TOOLS) {
+      await tool(page, name);
+      await look(name.toLowerCase().replace(" ", "-"));
+    }
+    await page.getByRole("radio", { name: "Clip-path" }).check({ force: true });
+    await look("polygon");
+    await tool(page, "Gradient");
+    for (const [button, name] of [["Presets", "presets"], ["Paste CSS", "paste"], ["Code", "code"], ["Image", "image"], ["Save", "saved"]] as const) {
+      await page.keyboard.press("Escape");
+      await page.getByRole("button", { name: button, exact: true }).click();
+      await look(name);
+    }
+    await page.keyboard.press("Escape");
+    await page.locator('input[type="file"]').setInputFiles(redToBlue);
+    await expect(page.getByRole("button", { name: /Use the gradient/ })).toBeVisible();
+    await look("picture");
+    await page.keyboard.press("Escape");
+    await page.locator(".group", { hasText: "Motion" }).locator("summary").click();
+    await page.getByRole("switch", { name: "Move between two states" }).click();
+    await page.locator(".group", { hasText: "Text check" }).locator("summary").click();
+    await page.getByRole("switch", { name: "Lay a headline over it" }).click();
+    await look("motion");
+    expect(found).toEqual([]);
+  });
+}

@@ -2,7 +2,8 @@ import { describe, expect, it } from "vitest";
 import { makeBlob, makeMesh } from "./designs";
 import { moves } from "./finish";
 import { layersCss, makeGradient, makeLayer, makeStop } from "./gradient";
-import { eased, gradientAt, gradientEnd, gradientMotionCss, meshAt, meshEnd, meshMotionCss, writeGradient, writeMesh } from "./motion";
+import { eased, gradientAt, gradientEnd, gradientMotionCss, meshAt, meshEnd, meshMotionCss, withMovement, writeGradient, writeMesh } from "./motion";
+import { GRADIENT_PRESETS, MESH_PRESETS, meshPresetDesign, presetDesign } from "./presets";
 
 const design = makeGradient([makeLayer({ id: "a", angle: 90, stops: [{ ...makeStop("#0037ff", 0), id: "s1" }, { ...makeStop("#ffe600", 100), id: "s2" }] })]);
 const turned = (angle: number) => {
@@ -53,6 +54,25 @@ describe("two states", () => {
     expect(moved.blobs[0].x).toBe(10);
     expect(moved.motion.to).toEqual({ base: { color: "#000000" }, l: { x: 90, size: 80 } });
     expect(meshAt(moved, 0.5).blobs[0]).toMatchObject({ x: 50, size: 67.5 });
+  });
+});
+
+describe("a first movement", () => {
+  it("makes every preset move, and stays inside the picture", () => {
+    for (const preset of GRADIENT_PRESETS) {
+      const moving = withMovement(presetDesign(preset));
+      expect(gradientMotionCss({ ...moving, motion: { ...moving.motion, on: true } }, selector), preset.name).toContain("@keyframes");
+      for (const { angle = 0 } of Object.values(moving.motion.to)) expect(angle >= 0 && angle <= 360).toBe(true);
+    }
+    for (const preset of MESH_PRESETS) {
+      const moving = withMovement(meshPresetDesign(preset));
+      expect(Object.keys(moving.motion.to)).toHaveLength(preset.blobs.length);
+      for (const { x = -1, y = -1 } of Object.values(moving.motion.to)) expect(Math.min(x, y) >= 4 && Math.max(x, y) <= 96).toBe(true);
+    }
+  });
+  it("leaves a movement that is there alone, but forgets parts that are gone", () => {
+    const moved = turned(270);
+    expect(withMovement({ ...moved, motion: { ...moved.motion, to: { ...moved.motion.to, gone: { x: 1 } } } }).motion.to).toEqual({ a: { angle: 270 } });
   });
 });
 

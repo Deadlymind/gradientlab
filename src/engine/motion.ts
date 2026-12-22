@@ -67,6 +67,33 @@ export function writeMesh(design: MeshDesign, edited: MeshDesign, side: Side): M
   return { ...edited, base: baseStart, blobs, motion: { ...edited.motion, to: kept(to) } };
 }
 
+/** A first end that is easy to see, for a design that does not move yet. What is there already stays. */
+export function withMovement<T extends GradientDesign | MeshDesign>(design: T): T {
+  const known = new Set("layers" in design ? design.layers.flatMap((layer) => [layer.id, ...layer.stops.map((stop) => stop.id)]) : ["base", ...design.blobs.map((blob) => blob.id)]);
+  const to = Object.fromEntries(Object.entries(design.motion.to).filter(([id]) => known.has(id)));
+  if (!Object.keys(to).length) {
+    if ("layers" in design) {
+      for (const layer of design.layers) {
+        if (layer.type === "radial") to[layer.id] = layer.x === 50 && layer.y === 50 ? { x: 28, y: 30 } : { x: round(100 - layer.x), y: round(100 - layer.y) };
+        else {
+          const by = layer.type === "linear" ? 90 : 180;
+          to[layer.id] = { angle: layer.angle + by <= 360 ? layer.angle + by : layer.angle - by };
+        }
+      }
+    } else {
+      // Every lamp goes on by a third of a turn around the middle.
+      const [cos, sin] = [Math.cos((Math.PI * 2) / 3), Math.sin((Math.PI * 2) / 3)];
+      const keep = (v: number) => round(Math.min(96, Math.max(4, v)), 1);
+      design.blobs.forEach(({ id, x, y }, i) => {
+        // One in the very middle would only turn on the spot.
+        const [dx, dy] = Math.hypot(x - 50, y - 50) < 6 ? [30 * Math.cos(i), 30 * Math.sin(i)] : [x - 50, y - 50];
+        to[id] = { x: keep(50 + dx * cos - dy * sin), y: keep(50 + dx * sin + dy * cos) };
+      });
+    }
+  }
+  return { ...design, motion: { ...design.motion, to } };
+}
+
 // --- A moment in between ---------------------------------------------------------------------------
 
 const between = (a: number, b: number, p: number) => a + (b - a) * p;

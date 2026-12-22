@@ -8,6 +8,17 @@ import { painter } from "./raster";
 export type Area = { left: number; top: number; width: number; height: number };
 export type Below = { count: number; /** Red, green and blue of each sample, 0 to 255. */ rgb: Float64Array };
 
+/** Several looks at the same place, for example at different moments of a movement. */
+export function joined(list: readonly Below[]): Below {
+  const rgb = new Float64Array(list.reduce((sum, one) => sum + one.count * 3, 0));
+  let count = 0;
+  for (const one of list) {
+    rgb.set(one.rgb.subarray(0, one.count * 3), count * 3);
+    count += one.count;
+  }
+  return { count, rgb };
+}
+
 export const WHOLE: Area = { left: 0, top: 0, width: 100, height: 100 };
 
 /** Samples the colours in an area. Where the layers let light through, white paper shows. */

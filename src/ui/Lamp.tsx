@@ -15,6 +15,8 @@ export type LampProps = {
   /** Called before the first move of a drag or a key, and when it is over. */
   onGrab?: () => void;
   onRelease?: () => void;
+  /** Called when it is taken or gets the focus. */
+  onChoose?: () => void;
   onRemove?: () => void;
   /** How far it may go, in per cent. */
   least?: number;
@@ -27,7 +29,7 @@ export type LampProps = {
 
 const ARROWS: Record<string, [number, number]> = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
 
-export function Lamp({ x, y, color, name, onMove, onGrab, onRelease, onRemove, least = 0, most = 100, selected, className = "", style, children }: LampProps) {
+export function Lamp({ x, y, color, name, onMove, onGrab, onRelease, onChoose, onRemove, least = 0, most = 100, selected, className = "", style, children }: LampProps) {
   /** From the pointer to the middle of the lamp, so that it does not jump when it is taken by its rim. */
   const held = useRef<{ dx: number; dy: number } | null>(null);
   const keep = (v: number) => Math.round(Math.min(most, Math.max(least, v)) * 10) / 10;
@@ -37,6 +39,7 @@ export function Lamp({ x, y, color, name, onMove, onGrab, onRelease, onRemove, l
     const box = event.currentTarget.getBoundingClientRect();
     held.current = { dx: box.left + box.width / 2 - event.clientX, dy: box.top + box.height / 2 - event.clientY };
     event.currentTarget.setPointerCapture(event.pointerId);
+    onChoose?.();
     onGrab?.();
   };
   const move = (event: PointerEvent<HTMLButtonElement>) => {
@@ -75,6 +78,7 @@ export function Lamp({ x, y, color, name, onMove, onGrab, onRelease, onRemove, l
       aria-valuenow={Math.round(x)}
       aria-valuetext={t("{x}% from the left, {y}% from the top", { x: Math.round(x), y: Math.round(y) })}
       data-selected={selected || undefined}
+      onFocus={onChoose}
       onPointerDown={down}
       onPointerMove={move}
       onPointerUp={up}

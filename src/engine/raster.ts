@@ -1,6 +1,7 @@
 /** Works out the colour at any point the way a browser paints the CSS, and turns it into pixels. */
 import { fromSpace, hexToRgb, mixSpace, toSpace } from "./color";
-import { type GradientLayer, linearLength, outputSpace, radialRadii, stopFractions } from "./gradient";
+import type { Veil } from "./finish";
+import { type GradientLayer, linearLength, makeLayer, makeStop, outputSpace, radialRadii, stopFractions } from "./gradient";
 
 /** Writes red, green, blue (0 to 255, multiplied by alpha) and alpha (0 to 1) of one point into `out`. */
 export type Painter = (x: number, y: number, out: Float64Array) => void;
@@ -60,6 +61,9 @@ function prepare(layer: GradientLayer, w: number, h: number) {
     cy: (layer.y / 100) * h,
   };
 }
+
+/** The layers as they are seen: with the veil on top, if there is one. */
+export const veiled = (layers: readonly GradientLayer[], { color, alpha }: Veil): GradientLayer[] => [...(alpha > 0 ? [makeLayer({ id: "veil", stops: [makeStop(color, 0, alpha), makeStop(color, 100, alpha)] })] : []), ...layers];
 
 const TURN = Math.PI * 2;
 

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { type GradientLayer, makeLayer, makeStop } from "./gradient";
 import { GRADIENT_PRESETS, presetDesign } from "./presets";
-import { painter, paintRows, rasterize } from "./raster";
+import { painter, paintRows, rasterize, veiled } from "./raster";
 
 const at = (pixels: Uint8ClampedArray, width: number, x: number, y: number) => [...pixels.slice((y * width + x) * 4, (y * width + x) * 4 + 4)];
 const ramp = (a: string, b: string, more: Partial<GradientLayer> = {}) => makeLayer({ angle: 90, stops: [makeStop(a, 0), makeStop(b, 100)], ...more });
@@ -71,6 +71,12 @@ describe("the colour of a point", () => {
     expect(at(rasterize([veil, solid], 1, 1), 1, 0, 0)).toEqual([88, 112, 136, 255]);
     expect(at(rasterize([veil], 1, 1), 1, 0, 0)).toEqual([255, 255, 255, 64]);
     expect(at(rasterize([veil], 1, 1, "#204060"), 1, 0, 0)).toEqual([88, 112, 136, 255]);
+  });
+
+  it("puts the veil over everything", () => {
+    const solid = makeLayer({ stops: [makeStop("#ffffff", 0), makeStop("#ffffff", 100)] });
+    expect(at(rasterize(veiled([solid], { color: "#000000", alpha: 0.4 }), 1, 1), 1, 0, 0)).toEqual([153, 153, 153, 255]);
+    expect(veiled([solid], { color: "#000000", alpha: 0 })).toEqual([solid]);
   });
 
   it("fades to transparent without a grey edge", () => {

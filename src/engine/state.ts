@@ -80,10 +80,10 @@ export function defaultState(): LabState {
     text: {
       sample: true,
       text: SAMPLE_LABEL,
-      fontSize: 72,
+      fontSize: 120,
       weight: 800,
       font: "sans",
-      letterSpacing: -2,
+      letterSpacing: -4,
       color: "#111827",
       bg: "#f8fafc",
       gradientOn: true,
@@ -110,6 +110,13 @@ const hex = (v: unknown, def: string) => (isHex(v) ? v.toLowerCase() : def);
 const bool = (v: unknown, def: boolean) => (typeof v === "boolean" ? v : def);
 const oneOf = <T extends string>(v: unknown, list: readonly T[], def: T): T => (list.includes(v as T) ? (v as T) : def);
 const id = (v: unknown) => (typeof v === "string" && /^[\w-]{1,24}$/.test(v) ? v : uid());
+/** Two parts with the same name could not be told apart. */
+const distinct = <T extends { id: string }>(items: T[], taken = new Set<string>()): T[] =>
+  items.map((item) => {
+    const one = taken.has(item.id) ? { ...item, id: uid() } : item;
+    taken.add(one.id);
+    return one;
+  });
 
 const some = <T,>(v: unknown, clean: (v: unknown) => T): T | undefined => (v === undefined ? undefined : clean(v));
 
@@ -177,7 +184,8 @@ function cleanLayer(v: unknown): GradientLayer {
 
 function cleanGradient(v: unknown): GradientDesign {
   const r = obj(v);
-  const layers = arr(r.layers, MAX_LAYERS).map(cleanLayer);
+  const taken = new Set<string>();
+  const layers = distinct(arr(r.layers, MAX_LAYERS).map(cleanLayer), taken).map((layer) => ({ ...layer, stops: distinct(layer.stops, taken) }));
   if (layers.length === 0) layers.push(makeLayer());
   const activeId = layers.some((l) => l.id === r.activeId) ? (r.activeId as string) : layers[0].id;
   return { layers, activeId, ...cleanFinish(r, new Set(layers.flatMap((layer) => [layer.id, ...layer.stops.map((stop) => stop.id)]))) };
@@ -185,10 +193,13 @@ function cleanGradient(v: unknown): GradientDesign {
 
 function cleanMesh(v: unknown, d: MeshDesign): MeshDesign {
   const r = obj(v);
-  const blobs = arr(r.blobs, MAX_BLOBS).map((b) => {
-    const o = obj(b);
-    return { ...makeBlob(hex(o.color, "#808080"), num(o.x, 50, -20, 120), num(o.y, 50, -20, 120), num(o.size, 55, 10, 100), num(o.alpha, 1, 0, 1)), id: id(o.id) };
-  });
+  const blobs = distinct(
+    arr(r.blobs, MAX_BLOBS).map((b) => {
+      const o = obj(b);
+      return { ...makeBlob(hex(o.color, "#808080"), num(o.x, 50, -20, 120), num(o.y, 50, -20, 120), num(o.size, 55, 10, 100), num(o.alpha, 1, 0, 1)), id: id(o.id) };
+    }),
+    new Set(["base"]),
+  );
   if (blobs.length === 0) return d;
   return { base: hex(r.base, d.base), blobs, activeId: blobs.some((b) => b.id === r.activeId) ? (r.activeId as string) : blobs[0].id, ...cleanFinish(r, new Set(["base", ...blobs.map((blob) => blob.id)])) };
 }

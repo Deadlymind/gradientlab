@@ -42,6 +42,8 @@
   font-variant-numeric: tabular-nums;
 }
 .hero-plate {
+  min-height: 354px;
+  align-content: space-between;
   position: absolute;
   inset-block-end: 0;
   inset-inline-end: 0;
@@ -296,15 +298,17 @@
   position: absolute;
   inset-block: 0;
   left: var(--split);
-  display: grid;
-  place-items: center;
   width: 4px;
   margin-left: -2px;
   background: #ffffff;
   pointer-events: none;
 }
 .lens-grip {
+  position: absolute;
+  top: 38%;
+  left: 50%;
   display: grid;
+  margin: -28px 0 0 -28px;
   place-items: center;
   width: 56px;
   height: 56px;
@@ -487,12 +491,12 @@
   align-content: end;
 }
 .six strong {
-  font: 900 clamp(52px, 8.6vw, 150px) / 0.92 var(--display);
+  font: 900 clamp(52px, 11.4vw, 210px) / 0.9 var(--display);
   letter-spacing: -0.055em;
   overflow-wrap: anywhere;
 }
 .six li:is(:nth-child(2), :nth-child(3), :nth-child(5), :nth-child(6)) strong {
-  font-size: clamp(48px, 6.6vw, 112px);
+  font-size: clamp(48px, 7vw, 124px);
 }
 .six-text {
   max-width: 34ch;
@@ -538,6 +542,7 @@
   }
   .hero-plate {
     width: 100%;
+    min-height: 270px;
     padding: 16px var(--margin) 20px;
     border-radius: var(--corner) var(--corner) 0 0;
   }
@@ -569,6 +574,7 @@
     padding: 28px var(--margin) 32px;
   }
   .wall-gels {
+    order: -1;
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(48px, 1fr));
     gap: 8px;
@@ -590,10 +596,10 @@
     font-size: clamp(56px, 18vw, 120px);
   }
   .six [data-tool="shape"] .six-plate {
-    padding-inline: 24%;
+    padding-inline: 22% 16%;
   }
-  .six [data-tool="shape"] strong {
-    font-size: clamp(44px, 13vw, 96px);
+  .six li[data-tool="shape"]:nth-child(6) strong {
+    font-size: clamp(40px, 13vw, 96px);
   }
 }
 html:not([lang="en"]) .hero h1 {
