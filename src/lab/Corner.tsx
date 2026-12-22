@@ -3,13 +3,15 @@
 import { Bookmark, CodeXml, ImageDown, Link2, type LucideIcon, Redo2, Undo2 } from "lucide-react";
 import { FORMATS, type Format, getOutput } from "@/engine/output";
 import { t } from "@/i18n";
-import { type History, printed, useApple } from "@/kit";
+import { type History, printed, toast, useApple } from "@/kit";
 import { useLocale } from "@/use-locale";
 import type { LabState } from "@/engine/state";
-import { type Drawer, hasFinish, useLab } from "./context";
+import { type Drawer, hasPicture, useLab } from "./context";
 import { FORMAT_NAMES } from "./drawers/CodePlate";
 
 const COPY: Record<Format, string> = { css: "Copy CSS", vars: "Copy variables", tailwind: "Copy Tailwind", svg: "Copy SVG" };
+
+const NO_PICTURE = "Only a gradient, a mesh or a shape can be exported as an image.";
 
 const DOORS: { drawer: Drawer; label: string; hint: string; icon: LucideIcon }[] = [
   { drawer: "saved", label: "Save", hint: "Save this design, or open a saved one", icon: Bookmark },
@@ -23,7 +25,6 @@ export function Corner({ history, onCopy, onShare }: { history: History<LabState
   const { state, drawer, open, format, setFormat } = useLab();
   const output = getOutput(state);
   const shown = output[format] === null ? "css" : format;
-  const pictures = hasFinish(state.tool);
   return (
     <div className="corner">
       <div className="corner-tools">
@@ -34,9 +35,10 @@ export function Corner({ history, onCopy, onShare }: { history: History<LabState
           <Redo2 size={20} strokeWidth={2} aria-hidden="true" />
         </button>
         {DOORS.map(({ drawer: one, label, hint, icon: Icon }) => {
-          const off = one === "image" && !pictures;
+          const off = one === "image" && !hasPicture(state.tool);
           return (
-            <button key={one} type="button" className="door" aria-expanded={drawer === one} disabled={off} title={off ? "Only a gradient or a mesh can be exported as an image" : hint} onClick={() => open(drawer === one ? null : one)}>
+            // It stays in its place where it has nothing to give, and says why when it is pressed.
+            <button key={one} type="button" className="door" data-off={off || undefined} aria-expanded={off ? undefined : drawer === one} title={off ? NO_PICTURE : hint} onClick={() => (off ? toast(NO_PICTURE, { id: "no-picture" }) : open(drawer === one ? null : one))}>
               <Icon size={20} strokeWidth={2} aria-hidden="true" />
               <span>{label}</span>
             </button>

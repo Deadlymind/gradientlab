@@ -2,7 +2,7 @@
 import { Download, FolderOpen, Pencil, Trash2 } from "lucide-react";
 import { type FormEvent, useEffect, useRef, useState } from "react";
 import { uid } from "@/engine/gradient";
-import { MAX_NAME, MAX_SAVED, type Saved, findSaved, writeSaved } from "@/engine/saved";
+import { MAX_NAME, MAX_SAVED, type Saved, findSaved, sameWork, writeSaved } from "@/engine/saved";
 import { TOOL_LABELS, type ToolData } from "@/engine/state";
 import { locale, plural, t } from "@/i18n";
 import { save, toast } from "@/kit";
@@ -78,7 +78,7 @@ function Entry({ item, onRemoved }: { item: Saved; onRemoved: () => void }) {
           />
         </form>
       ) : (
-        <button type="button" className="saved-open" onClick={() => take(item)}>
+        <button type="button" className="saved-open" onClick={() => take(item, item.id)}>
           <Thumb item={item} />
           <span>
             <strong dir="auto" data-user-content="">
@@ -102,8 +102,9 @@ function Entry({ item, onRemoved }: { item: Saved; onRemoved: () => void }) {
 
 export function SavedPlate() {
   useLocale();
-  const { state, pickFile } = useLab();
+  const { state, choose, pickFile } = useLab();
   const { list, ready } = useShelf();
+  const { tool } = state;
   const [name, setName] = useState("");
   const [query, setQuery] = useState("");
   const field = useRef<HTMLInputElement>(null);
@@ -114,21 +115,38 @@ export function SavedPlate() {
 
   const keep = async (event: FormEvent) => {
     event.preventDefault();
-    const item = { tool: state.tool, data: state[state.tool], id: uid(), name: name.trim().slice(0, MAX_NAME), at: Date.now() } as Saved;
+    const item = { tool, data: state[tool], id: uid(), name: name.trim().slice(0, MAX_NAME), at: Date.now() } as Saved;
     if (!(await changeShelf((now) => [item, ...now].slice(0, MAX_SAVED)))) return refused();
+    choose((now) => ({ ...now, from: { ...now.from, [tool]: item.id } }));
     toast.success(t("Saved “{name}”", { name: titleOf(item) }), { id: "kept" });
     setName("");
     setQuery("");
   };
+
+  /** The design on the shelf that this work came from, once the two differ. */
+  const source = list.find((one) => one.id === state.from[tool] && one.tool === tool);
+  const older = source && !sameWork(source, { tool, data: state[tool] } as ToolData) ? source : undefined;
+  const update = async () => {
+    if (!older) return;
+    const next = { ...older, data: state[tool], at: Date.now() } as Saved;
+    const put = (item: Saved) => changeShelf((now) => now.map((one) => (one.id === item.id ? item : one)));
+    if (!(await put(next))) return refused();
+    toast.success(t("Updated “{name}”", { name: titleOf(next) }), { id: "kept", action: { label: "Undo", onClick: () => void put(older) } });
+  };
   return (
     <Plate title="Saved designs">
       <form className="plate-row" onSubmit={(event) => void keep(event)}>
-        <Thumb item={{ tool: state.tool, data: state[state.tool] } as ToolData} />
-        <input ref={field} type="text" dir="auto" className="grow" data-user-content="" aria-label={t("Name for this design")} placeholder={t(NAME_HINTS[state.tool])} maxLength={MAX_NAME} value={name} onChange={(event) => setName(event.target.value)} />
+        <Thumb item={{ tool, data: state[tool] } as ToolData} />
+        <input ref={field} type="text" dir="auto" className="grow" data-user-content="" aria-label={t("Name for this design")} placeholder={t(NAME_HINTS[tool])} maxLength={MAX_NAME} value={name} onChange={(event) => setName(event.target.value)} />
         <button type="submit" className="btn" disabled={full || !ready} title={full ? t("{count} designs are the most. Delete some first.", { count: MAX_SAVED }) : undefined}>
           Save
         </button>
       </form>
+      {older ? (
+        <button type="button" className="btn-quiet btn-long" translate="no" onClick={() => void update()}>
+          <span>{t("Update “{name}”", { name: titleOf(older) })}</span>
+        </button>
+      ) : null}
       {list.length > 4 ? <input ref={search} type="search" className="grow" data-search-field="" aria-label="Search designs" placeholder="Search designs" value={query} onChange={(event) => setQuery(event.target.value)} /> : null}
       {!ready ? null : !list.length ? (
         <p className="hint">Nothing saved yet. Designs you save appear here, ready to reload.</p>

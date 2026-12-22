@@ -5,7 +5,7 @@ import { formatColor } from "@/engine/color";
 import { MAX_BLOBS, makeBlob } from "@/engine/designs";
 import { eased } from "@/engine/motion";
 import { finishCss, moves } from "@/engine/finish";
-import { layersCss, sortedStops } from "@/engine/gradient";
+import { type GradientLayer, layersCss, sortedStops } from "@/engine/gradient";
 import { t } from "@/i18n";
 import { angleTo } from "@/ui/Dial";
 import { Lamp } from "@/ui/Lamp";
@@ -32,8 +32,9 @@ function Glow() {
   return <div className="glow" data-preview={tool} style={{ backgroundColor: base, backgroundImage: layersCss(layers) }} />;
 }
 
+type GripProps = { label: string; angle: number; /** The point it goes around, in per cent of the stage. */ x: number; y: number; color: string; className?: string; onChange: (angle: number) => void };
 /** A grip on a circle around a point, to turn something by hand. */
-export function AngleGrip({ label, angle, x, y, color, onChange }: { label: string; angle: number; x: number; y: number; color: string; onChange: (angle: number) => void }) {
+export function AngleGrip({ label, angle, x, y, color, className = "", onChange }: GripProps) {
   const held = useRef(false);
   const follow = (event: PointerEvent<HTMLButtonElement>) => {
     const box = event.currentTarget.offsetParent?.getBoundingClientRect();
@@ -50,8 +51,8 @@ export function AngleGrip({ label, angle, x, y, color, onChange }: { label: stri
     <button
       type="button"
       role="slider"
-      className="lamp grip"
-      style={{ "--lamp": color, "--on-lamp": inkOn(color) } as CSSProperties}
+      className={`lamp grip ${className}`}
+      style={{ "--cx": `${x}%`, "--cy": `${y}%`, "--angle": `${angle}deg`, "--lamp": color, "--on-lamp": inkOn(color) } as CSSProperties}
       aria-label={label}
       aria-valuemin={0}
       aria-valuemax={360}
@@ -70,31 +71,42 @@ export function AngleGrip({ label, angle, x, y, color, onChange }: { label: stri
   );
 }
 
+/** The point a gradient turns around, or runs through. */
+const middleOf = (layer: GradientLayer): [number, number] => (layer.type === "linear" ? [50, 50] : [layer.x, layer.y]);
+
+/** The way a gradient runs. It lies on the light, below everything that can be taken. */
+function Aim() {
+  const { layer } = useGradient();
+  if (layer.type === "radial") return null;
+  const [x, y] = middleOf(layer);
+  const half = layer.type === "conic";
+  return (
+    <div className="aim" aria-hidden="true" style={{ "--cx": `${x}%`, "--cy": `${y}%`, "--angle": `${layer.angle}deg`, "--from": formatColor(sortedStops(layer)[0].color) } as CSSProperties}>
+      <span className="aim-line" data-half={half || undefined} />
+      {half ? null : <span className="aim-start" />}
+    </div>
+  );
+}
+
 function GradientHandles() {
   useLocale();
   const { layer, editLayer } = useGradient();
   const stops = sortedStops(layer);
   const [first, last] = [stops[0], stops[stops.length - 1]];
   const centred = layer.type !== "linear";
-  const [x, y] = centred ? [layer.x, layer.y] : [50, 50];
+  const [x, y] = middleOf(layer);
   return (
     <>
-      {layer.type === "radial" ? null : (
-        <div className="aim" style={{ "--cx": `${x}%`, "--cy": `${y}%`, "--angle": `${layer.angle}deg`, "--from": formatColor(first.color) } as CSSProperties}>
-          <span className="aim-line" data-half={centred || undefined} />
-          {centred ? null : <span className="aim-start" />}
-          <AngleGrip label={centred ? t("Start angle") : t("Gradient angle")} angle={layer.angle} x={x} y={y} color={centred ? first.color : last.color} onChange={(angle) => editLayer((now) => ({ ...now, angle }), "angle")} />
-        </div>
-      )}
+      {layer.type === "radial" ? null : <AngleGrip label={centred ? t("Start angle") : t("Gradient angle")} angle={layer.angle} x={x} y={y} color={centred ? first.color : last.color} onChange={(angle) => editLayer((now) => ({ ...now, angle }), "angle")} />}
       {centred ? <Lamp name={t("Centre")} x={layer.x} y={layer.y} color={first.color} onMove={(cx, cy) => editLayer((now) => ({ ...now, x: cx, y: cy }), "centre")} /> : null}
     </>
   );
 }
 
-function MeshHandles({ stage }: { stage: RefObject<HTMLDivElement | null> }) {
+function MeshHandles({ box }: { box: RefObject<HTMLDivElement | null> }) {
   useLocale();
   const { shown, edit, chooseLamp } = useMesh();
-  const focusNext = useNextFocus(stage, ".lamp[data-selected]");
+  const focusNext = useNextFocus(box, ".lamp[data-selected]");
   const remove = (i: number) => {
     const next = shown.blobs[i + 1] ?? shown.blobs[i - 1];
     if (!next) return;
@@ -169,6 +181,7 @@ export function LightStage() {
   useLocale();
   const { state, change, choose } = useLab();
   const stage = useRef<HTMLDivElement>(null);
+  const handles = useRef<HTMLDivElement>(null);
   const atRest = useAtRest();
   const tool = state.tool === "mesh" ? "mesh" : "gradient";
   const over = finishCss(state[tool]);
@@ -181,11 +194,16 @@ export function LightStage() {
     choose((now) => ({ ...now, mesh: { ...now.mesh, activeId: lamp.id } }));
   };
   return (
-    <div ref={stage} className="scene checks" onDoubleClick={(event) => (event.target instanceof Element && event.target.closest("button, .headline") ? undefined : addLamp(event.clientX, event.clientY))}>
-      <Glow />
-      {over.length ? <div className="glow" style={{ backgroundImage: over.join(", ") }} /> : null}
-      {state.check.on ? <Headline stage={stage} /> : null}
-      {atRest ? tool === "mesh" ? <MeshHandles stage={stage} /> : <GradientHandles /> : null}
-    </div>
+    <>
+      <div ref={stage} className="scene checks" onDoubleClick={(event) => (event.target instanceof Element && event.target.closest(".headline") ? undefined : addLamp(event.clientX, event.clientY))}>
+        <Glow />
+        {over.length ? <div className="glow" style={{ backgroundImage: over.join(", ") }} /> : null}
+        {atRest && tool === "gradient" ? <Aim /> : null}
+        {state.check.on ? <Headline stage={stage} /> : null}
+      </div>
+      <div ref={handles} className="handles">
+        {atRest ? tool === "mesh" ? <MeshHandles box={handles} /> : <GradientHandles /> : null}
+      </div>
+    </>
   );
 }

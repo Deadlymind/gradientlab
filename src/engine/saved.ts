@@ -40,6 +40,12 @@ export function readSaved(text: string): Saved[] | null {
   }
 }
 
+/** Whether two designs look the same. Which of its parts is chosen does not count. */
+export function sameWork(a: ToolData, b: ToolData): boolean {
+  const plain = ({ tool, data }: ToolData) => JSON.stringify(cleanToolData(tool, data), (key, value: unknown) => (key === "activeId" ? undefined : value));
+  return a.tool === b.tool && plain(a) === plain(b);
+}
+
 const sameDesign = (a: Saved, b: Saved) => a.tool === b.tool && a.name === b.name && JSON.stringify(a.data) === JSON.stringify(b.data);
 
 /** Puts designs on the shelf, newest first. What is there already is not doubled, and nothing is pushed off. */

@@ -1,12 +1,12 @@
 "use client";
 // What every part of the lab can see and change.
 import { createContext, useContext, useMemo } from "react";
-import type { Area } from "@/engine/contrast";
-import { type Below, coloursBelow, joined, mostReadable, worstContrast } from "@/engine/contrast";
-import { type MeshDesign, meshLayers } from "@/engine/designs";
-import { type Finish, moves } from "@/engine/finish";
+import { type Area, type Below, coloursBelow, joined, mostReadable, worstContrast } from "@/engine/contrast";
+import { type MeshBlob, type MeshDesign, meshLayers } from "@/engine/designs";
+import { type Finish, type Grain, type Veil, moves } from "@/engine/finish";
 import { type GradientDesign, type GradientLayer, activeLayer, visibleLayers } from "@/engine/gradient";
 import { type Side, gradientAt, gradientEnd, meshAt, meshEnd, writeGradient, writeMesh } from "@/engine/motion";
+import { outline } from "@/engine/outline";
 import type { Format } from "@/engine/output";
 import type { LabState, ToolData, ToolId } from "@/engine/state";
 import type { Clock } from "./clock";
@@ -38,8 +38,8 @@ export type Lab = {
   open: (drawer: Drawer | null) => void;
   /** Lays another design on the stage for a moment, without touching the work. */
   peek: (item: ToolData | null) => void;
-  /** Puts a design in the place of the one in its tool. One step to undo. */
-  take: (item: ToolData) => void;
+  /** Puts a design in the place of the one in its tool. One step to undo. `from` is its name on the shelf. */
+  take: (item: ToolData, from?: string) => void;
   /** The language the code is copied in. */
   format: Format;
   setFormat: (format: Format) => void;
@@ -87,7 +87,9 @@ export function useMesh() {
       return { ...rest, mesh: mesh.motion.on ? writeMesh(mesh, after, side) : after };
     }, label);
   };
-  return { design, shown, lamp: shown.blobs.find((blob) => blob.id === shown.activeId) ?? shown.blobs[0], edit, chooseLamp: (activeId: string) => choose((now) => ({ ...now, mesh: { ...now.mesh, activeId } })) };
+  const lamp = shown.blobs.find((blob) => blob.id === shown.activeId) ?? shown.blobs[0];
+  const setLamp = (change: Partial<MeshBlob>, label: string) => edit((now) => ({ ...now, blobs: now.blobs.map((one) => (one.id === lamp.id ? { ...one, ...change } : one)) }), `${label}-${lamp.id}`);
+  return { design, shown, lamp, edit, setLamp, chooseLamp: (activeId: string) => choose((now) => ({ ...now, mesh: { ...now.mesh, activeId } })) };
 }
 
 /** What a gradient and a mesh have in common on top of their colours: grain, veil and movement. */
@@ -109,6 +111,26 @@ export function lightAt(state: Pick<LabState, "tool" | "gradient" | "mesh">, at:
     return { layers: meshLayers(mesh), base: mesh.base };
   }
   return { layers: visibleLayers(state.gradient.motion.on ? gradientAt(state.gradient, at) : state.gradient) };
+}
+
+/** A shape is filled with the gradient as it begins, or with plain paint while no layer can be seen. */
+export function shapeLight(gradient: GradientDesign): { layers: GradientLayer[]; base?: string } {
+  const layers = visibleLayers(gradient);
+  return { layers, base: layers.length ? undefined : "#5b2bff" };
+}
+
+/** Everything a picture is made of. `cut` is the outline of a shape in a box of any size. */
+export type PictureParts = { layers: GradientLayer[]; base?: string; veil: Veil; grain: Grain; cut?: (w: number, h: number, px?: number) => string };
+
+/** Text, glass and box shadows need a browser to be drawn, so they only leave as code. */
+export const hasPicture = (tool: ToolId): boolean => hasFinish(tool) || tool === "shape";
+
+/** What is on the stage at a moment of its movement, ready to be drawn. */
+export function pictureOf(state: LabState, at: number): PictureParts {
+  const tool = state.tool === "mesh" ? "mesh" : "gradient";
+  const { veil, grain } = state[tool];
+  if (state.tool !== "shape") return { ...lightAt({ ...state, tool }, at), veil, grain };
+  return { ...shapeLight(state.gradient), veil, grain, cut: (w, h, px) => outline(state.shape, w, h, px) };
 }
 
 /** Where to look when a movement is judged: at both ends and in between. */

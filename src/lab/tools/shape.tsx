@@ -2,15 +2,16 @@
 import { Dices, Plus, Trash2 } from "lucide-react";
 import { type CSSProperties, useRef } from "react";
 import { CLIP_PRESETS, type ClipDesign, type ClipPoint, type RadiusDesign, type ShapeDesign, clipCss, radiusCss } from "@/engine/designs";
-import { gradientCss, uid } from "@/engine/gradient";
+import { finishCss } from "@/engine/finish";
+import { layersCss, uid } from "@/engine/gradient";
 import { randomBlob } from "@/engine/random";
 import { t } from "@/i18n";
 import { Lamp } from "@/ui/Lamp";
 import { Segmented } from "@/ui/Segmented";
 import { NumberField, Slider, Toggle } from "@/ui/fields";
 import { useLocale } from "@/use-locale";
-import { useLab } from "../context";
-import { Group, LongSlider, Op, useNextFocus } from "../parts";
+import { shapeLight, useLab } from "../context";
+import { Group, LongSlider, Op, Row, useNextFocus } from "../parts";
 
 const MAX_POINTS = 40;
 const CORNERS = [
@@ -61,7 +62,8 @@ export function ShapeStage() {
   const { radius, clip } = shape;
   const box = useRef<HTMLDivElement>(null);
   const focusNext = useNextFocus(box, ".lamp[data-selected]");
-  const fill: CSSProperties = { backgroundColor: "#5b2bff", backgroundImage: gradientCss(state.gradient) };
+  const { layers, base } = shapeLight(state.gradient);
+  const fill: CSSProperties = { backgroundColor: base, backgroundImage: [...finishCss(state.gradient), ...(layers.length ? [layersCss(layers)] : [])].join(", ") || undefined };
   return (
     <div className="scene shape-scene">
       <div ref={box} className="shape-box">
@@ -115,7 +117,6 @@ export function ShapeStage() {
 function RadiusGroups() {
   const { shape, setRadius } = useShape();
   const { radius } = shape;
-  const max = radius.unit === "%" ? 50 : 200;
   return (
     <Group title={radius.mode === "blob" ? "Blob handles" : "Corners"} open>
       <Segmented
@@ -129,9 +130,10 @@ function RadiusGroups() {
       />
       {radius.mode === "blob" ? (
         <>
-          {EDGES.map(({ key, label }) => (
-            <Slider key={key} label={label} value={radius[key]} min={0} max={100} unit="%" onChange={(value) => setRadius({ [key]: value }, `edge-${key}`)} />
-          ))}
+          <button type="button" className="btn-quiet" onClick={() => setRadius(randomBlob())}>
+            <Dices size={19} strokeWidth={2} aria-hidden="true" />
+            Random blob
+          </button>
           <p className="hint">Each edge has one handle. It splits that edge between its two corners, which gives the eight values of the long border-radius form.</p>
         </>
       ) : (
@@ -149,7 +151,6 @@ function RadiusGroups() {
               setRadius({ unit, tl: Math.min(radius.tl, most), tr: Math.min(radius.tr, most), br: Math.min(radius.br, most), bl: Math.min(radius.bl, most) });
             }}
           />
-          {radius.linked ? <Slider label="All corners" value={radius.tl} min={0} max={max} unit={radius.unit} onChange={(value) => setRadius(corner(radius, "tl", value), "corners")} /> : CORNERS.map(({ key, label }) => <Slider key={key} label={label} value={radius[key]} min={0} max={max} unit={radius.unit} onChange={(value) => setRadius(corner(radius, key, value), `corner-${key}`)} />)}
         </>
       )}
     </Group>
@@ -195,22 +196,9 @@ function ClipGroups() {
           </div>
         </>
       ) : clip.type === "inset" ? (
-        <>
-          {EDGES.map(({ key, name }) => (
-            <Slider key={key} label={name} value={clip[key]} min={0} max={49} unit="%" onChange={(value) => setClip({ [key]: value }, `inset-${key}`)} />
-          ))}
-          <Slider label="Round" value={clip.round} min={0} max={200} unit="px" onChange={(round) => setClip({ round }, "round")} />
-        </>
+        <Slider label="Round" value={clip.round} min={0} max={200} unit="px" onChange={(round) => setClip({ round }, "round")} />
       ) : (
         <>
-          {clip.type === "circle" ? (
-            <Slider label="Radius" value={clip.r} min={1} max={100} unit="%" onChange={(r) => setClip({ r }, "r")} />
-          ) : (
-            <>
-              <Slider label="Radius X" value={clip.rx} min={1} max={100} unit="%" onChange={(rx) => setClip({ rx }, "rx")} />
-              <Slider label="Radius Y" value={clip.ry} min={1} max={100} unit="%" onChange={(ry) => setClip({ ry }, "ry")} />
-            </>
-          )}
           <Slider label="Centre X" value={clip.cx} min={0} max={100} unit="%" onChange={(cx) => setClip({ cx }, "cx")} />
           <Slider label="Centre Y" value={clip.cy} min={0} max={100} unit="%" onChange={(cy) => setClip({ cy }, "cy")} />
         </>
@@ -247,30 +235,20 @@ export function ShapeBar() {
   if (shape.mode === "radius") {
     if (radius.mode === "blob")
       return (
-        <div className="ruler-fields">
-          <button type="button" className="btn-quiet" onClick={() => setRadius(randomBlob())}>
-            <Dices size={19} strokeWidth={2} aria-hidden="true" />
-            Random blob
-          </button>
+        <Row>
           {EDGES.map(({ key, label }) => (
-            <label key={key} className="named">
-              <span>{label}</span>
-              <NumberField value={radius[key]} min={0} max={100} unit="%" onChange={(value) => setRadius({ [key]: value }, `edge-${key}`)} />
-            </label>
+            <Slider key={key} label={label} value={radius[key]} min={0} max={100} unit="%" onChange={(value) => setRadius({ [key]: value }, `edge-${key}`)} />
           ))}
-        </div>
+        </Row>
       );
     const max = radius.unit === "%" ? 50 : 200;
     if (radius.linked) return <LongSlider label="All corners" value={radius.tl} min={0} max={max} unit={radius.unit} marks={Array.from({ length: 11 }, (_, i) => (i * max) / 10)} onChange={(value) => setRadius(corner(radius, "tl", value), "corners")} />;
     return (
-      <div className="ruler-fields">
+      <Row>
         {CORNERS.map(({ key, label }) => (
-          <label key={key} className="named">
-            <span>{label}</span>
-            <NumberField value={radius[key]} min={0} max={max} unit={radius.unit} onChange={(value) => setRadius({ [key]: value }, `corner-${key}`)} />
-          </label>
+          <Slider key={key} label={label} value={radius[key]} min={0} max={max} unit={radius.unit} onChange={(value) => setRadius(corner(radius, key, value), `corner-${key}`)} />
         ))}
-      </div>
+      </Row>
     );
   }
   if (clip.type === "polygon")
@@ -289,7 +267,17 @@ export function ShapeBar() {
         })}
       </ul>
     );
-  if (clip.type === "inset") return <LongSlider label="Round" value={clip.round} min={0} max={200} unit="px" marks={[0, 20, 40, 60, 80, 100, 120, 140, 160, 180, 200]} onChange={(round) => setClip({ round }, "round")} />;
-  const key = clip.type === "circle" ? "r" : "rx";
-  return <LongSlider label={clip.type === "circle" ? "Radius" : "Radius X"} value={clip[key]} min={1} max={100} unit="%" marks={[10, 20, 30, 40, 50, 60, 70, 80, 90, 100]} onChange={(value) => setClip({ [key]: value }, key)} />;
+  if (clip.type === "circle") return <LongSlider label="Radius" value={clip.r} min={1} max={100} unit="%" marks={[10, 20, 30, 40, 50, 60, 70, 80, 90, 100]} onChange={(r) => setClip({ r }, "r")} />;
+  return (
+    <Row>
+      {clip.type === "ellipse" ? (
+        <>
+          <Slider label="Radius X" value={clip.rx} min={1} max={100} unit="%" onChange={(rx) => setClip({ rx }, "rx")} />
+          <Slider label="Radius Y" value={clip.ry} min={1} max={100} unit="%" onChange={(ry) => setClip({ ry }, "ry")} />
+        </>
+      ) : (
+        EDGES.map(({ key, name }) => <Slider key={key} label={name} value={clip[key]} min={0} max={49} unit="%" onChange={(value) => setClip({ [key]: value }, `inset-${key}`)} />)
+      )}
+    </Row>
+  );
 }

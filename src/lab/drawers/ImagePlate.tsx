@@ -1,12 +1,13 @@
 "use client";
-import { useEffect, useRef, useState } from "react";
+import { type CSSProperties, useEffect, useRef, useState } from "react";
+import { layersCss } from "@/engine/gradient";
 import { eased } from "@/engine/motion";
 import { layersToSvg } from "@/engine/svg";
 import { locale, t } from "@/i18n";
 import { SendMenu, fileName, save, toast } from "@/kit";
 import { NumberField, Toggle } from "@/ui/fields";
 import { useLocale } from "@/use-locale";
-import { lightAt, useLab } from "../context";
+import { hasFinish, pictureOf, useLab } from "../context";
 import { makePng } from "../png";
 import { Plate } from "./Plate";
 
@@ -21,21 +22,29 @@ const SIZES: { name: string; w: number; h: number }[] = [
 const [LEAST, MOST] = [16, 5120];
 /** Safari on phones gives up on canvases above this many pixels. */
 const LARGE = 16_777_216;
+/** The longer side of the small pictures on the buttons. */
+const SMALL = 38;
 
 export function ImagePlate() {
   useLocale();
   const { state, clock } = useLab();
-  const [size, setSize] = useState({ w: 1920, h: 1080 });
+  const [size, setSize] = useState(state.tool === "shape" ? { w: 1080, h: 1080 } : { w: 1920, h: 1080 });
   const [dither, setDither] = useState(true);
   const [share, setShare] = useState<number | null>(null);
   const job = useRef<AbortController | null>(null);
   useEffect(() => () => job.current?.abort(), []);
-  const tool = state.tool === "mesh" ? "mesh" : "gradient";
-  const { motion, grain, veil } = state[tool];
+  const motion = hasFinish(state.tool) ? state[state.tool].motion : null;
   /** The light as it stands on the stage at this moment. */
-  const now = () => lightAt({ ...state, tool }, motion.on ? eased(motion.ease, clock.get().at) : 0);
-  const conic = now().layers.some((layer) => layer.type === "conic");
-  const name = (ending: string) => fileName(`${tool}-${size.w}x${size.h}`, ending);
+  const now = () => pictureOf(state, motion?.on ? eased(motion.ease, clock.get().at) : 0);
+  const still = pictureOf(state, 0);
+  const conic = still.layers.some((layer) => layer.type === "conic");
+  const name = (ending: string) => fileName(`${state.tool}-${size.w}x${size.h}`, ending);
+  /** The same picture in the size of a button. */
+  const small = (w: number, h: number): CSSProperties => {
+    const share = SMALL / Math.max(w, h);
+    const [width, height] = [w * share, h * share];
+    return { width, height, backgroundColor: still.base, backgroundImage: layersCss(still.layers), ...(still.cut ? { clipPath: `path("${still.cut(width, height, share)}")` } : { borderRadius: 5 }) };
+  };
 
   const make = async (): Promise<Blob> => {
     job.current?.abort();
@@ -43,7 +52,8 @@ export function ImagePlate() {
     job.current = mine;
     setShare(0);
     try {
-      return await makePng({ ...now(), veil, grain, width: size.w, height: size.h, dither }, (done) => job.current === mine && setShare(done), mine.signal);
+      const { cut, ...light } = now();
+      return await makePng({ ...light, clip: cut?.(size.w, size.h), width: size.w, height: size.h, dither }, (done) => job.current === mine && setShare(done), mine.signal);
     } finally {
       if (job.current === mine) {
         job.current = null;
@@ -59,8 +69,8 @@ export function ImagePlate() {
     }
   };
   const svg = () => {
-    const { layers, base } = now();
-    const text = layersToSvg(layers, size.w, size.h, { base, veil, grain });
+    const { layers, cut, ...rest } = now();
+    const text = layersToSvg(layers, size.w, size.h, { ...rest, clip: cut?.(size.w, size.h) });
     if (text) save(new Blob([text], { type: "image/svg+xml" }), name("svg"));
   };
   const busy = share !== null;
@@ -71,7 +81,9 @@ export function ImagePlate() {
         {SIZES.map((one) => (
           <li key={one.name}>
             <button type="button" aria-pressed={one.w === size.w && one.h === size.h} onClick={() => setSize({ w: one.w, h: one.h })}>
-              <span className="size-shape" aria-hidden="true" style={{ aspectRatio: `${one.w} / ${one.h}`, [one.w >= one.h ? "width" : "height"]: 26 }} />
+              <span className="size-small" aria-hidden="true" data-preview="">
+                <span style={small(one.w, one.h)} />
+              </span>
               {one.name}
             </button>
           </li>
@@ -89,7 +101,7 @@ export function ImagePlate() {
       </div>
       <Toggle label="Dithering" checked={dither} hint="Hides the stripes in PNG files that faint gradients would show. The file gets larger." onChange={setDither} />
       {size.w * size.h > LARGE ? <p className="hint">{t("{count} million pixels are too many for some phones.", { count: number(Math.round((size.w * size.h) / 1e6)) })}</p> : null}
-      {motion.on ? <p className="hint">A picture stands still. It shows the moment that is on the stage now.</p> : null}
+      {motion?.on ? <p className="hint">A picture stands still. It shows the moment that is on the stage now.</p> : null}
       <div className="plate-row">
         {busy ? (
           <div className="working">

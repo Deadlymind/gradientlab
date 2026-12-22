@@ -1,5 +1,6 @@
 "use client";
 import { Copy, Plus, Trash2 } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
 import { formatColor } from "@/engine/color";
 import { FONT_STACKS, SAMPLE_LABEL, type TextDesign, makeTextShadow } from "@/engine/designs";
 import { type GradientLayer, layerCss, uid } from "@/engine/gradient";
@@ -26,13 +27,58 @@ function useText() {
   return { text, edit, set, editFill, chosen, setPart };
 }
 
+/** Shows a sample that is larger than the stage in a smaller scale. What is set stays what is copied. */
+function useFit() {
+  const scene = useRef<HTMLDivElement>(null);
+  const words = useRef<HTMLParagraphElement>(null);
+  const [share, setShare] = useState(1);
+  useEffect(() => {
+    const [box, sample] = [scene.current, words.current];
+    if (!box || !sample) return;
+    let frame = 0;
+    /** Whether it has room at this scale. The smaller it is, the longer its lines may be. */
+    const fits = (scale: number) => {
+      const [wide, high] = [box.clientWidth * 0.92, box.clientHeight * 0.84];
+      sample.style.maxWidth = `${wide / scale}px`;
+      return sample.scrollWidth * scale <= wide + 1 && sample.offsetHeight * scale <= high;
+    };
+    const measure = () => {
+      let [low, high] = [0.05, 1];
+      if (fits(1)) low = 1;
+      else {
+        for (let i = 0; i < 8; i++) {
+          const middle = (low + high) / 2;
+          if (fits(middle)) low = middle;
+          else high = middle;
+        }
+        fits(low);
+      }
+      sample.style.scale = String(low);
+      setShare(low);
+    };
+    const watcher = new ResizeObserver(() => {
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(measure);
+    });
+    watcher.observe(box);
+    watcher.observe(sample);
+    return () => {
+      cancelAnimationFrame(frame);
+      watcher.disconnect();
+    };
+  }, []);
+  return { scene, words, share };
+}
+
 export function TextStage() {
   useLocale();
   const { text } = useText();
+  const { scene, words, share } = useFit();
   const shadows = text.shadows.length > 0;
   return (
-    <div className="scene" style={{ backgroundColor: text.bg }}>
+    <div ref={scene} className="scene" style={{ backgroundColor: text.bg }}>
       <p
+        ref={words}
         className="text-sample"
         dir="auto"
         data-preview="text"
@@ -48,6 +94,7 @@ export function TextStage() {
       >
         {text.sample ? t(SAMPLE_LABEL) : text.text || "\u00a0"}
       </p>
+      {share < 0.995 ? <p className="stage-note">{t("Shown at {percent}% so that all of it fits", { percent: Math.round(share * 100) })}</p> : null}
     </div>
   );
 }
@@ -71,7 +118,7 @@ function ShadowsGroup() {
           return (
             <button key={preset.name} type="button" className="style" onClick={() => set({ gradientOn: false, color: preset.color, bg: preset.bg, shadows })}>
               <span aria-hidden="true" translate="no" style={{ color: preset.color, backgroundColor: preset.bg, textShadow: textShadowCss(shadows.map((one) => ({ ...one, x: one.x / 2, y: one.y / 2, blur: one.blur / 2 }))) }}>
-                Aa
+                a
               </span>
               {preset.name}
             </button>
@@ -125,7 +172,8 @@ export function TextPanel() {
           ]}
           onChange={(font) => set({ font })}
         />
-        <Slider label="Size" value={text.fontSize} min={16} max={200} unit="px" onChange={(fontSize) => set({ fontSize }, "size")} />
+        {/* Without a gradient, the size is the long line on the bar. */}
+        {text.gradientOn ? <Slider label="Size" value={text.fontSize} min={16} max={200} unit="px" onChange={(fontSize) => set({ fontSize }, "size")} /> : null}
         <Slider label="Weight" value={text.weight} min={100} max={900} step={100} onChange={(weight) => set({ weight }, "weight")} />
         <Slider label="Letter spacing" value={text.letterSpacing} min={-8} max={24} step={0.5} unit="px" onChange={(letterSpacing) => set({ letterSpacing }, "spacing")} />
         <ColorField label="Background colour" color={text.bg} onChange={(bg) => set({ bg }, "bg")} />

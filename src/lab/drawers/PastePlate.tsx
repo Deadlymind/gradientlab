@@ -1,5 +1,6 @@
 "use client";
 import { useState } from "react";
+import { asNew } from "@/engine/state";
 import { plural } from "@/i18n";
 import { toast } from "@/kit";
 import { Choice } from "@/ui/fields";
@@ -43,7 +44,7 @@ export function PastePlate({ first }: { first: string }) {
       return;
     }
     setSide("start");
-    change(pasted.apply);
+    change((now) => asNew(pasted.apply(now)));
     toast.success(found(pasted), { id: "parsed" });
     setProblem(null);
     setWarnings(pasted.warnings);
@@ -59,6 +60,7 @@ export function PastePlate({ first }: { first: string }) {
         rows={6}
         spellCheck={false}
         aria-label="CSS to parse"
+        placeholder="background: linear-gradient(…);"
         aria-describedby="paste-problem"
         aria-invalid={problem ? true : undefined}
         value={text}

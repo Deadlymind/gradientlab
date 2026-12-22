@@ -65,32 +65,36 @@ export function GlassStage() {
     if (held.current && stage) setPlace({ x: clamp(((event.clientX + held.current.dx) / stage.width) * 100, 0, 100), y: clamp(((event.clientY + held.current.dy) / stage.height) * 100, 0, 100) });
   };
   return (
-    <div className="scene" style={backdropStyle(glass.backdrop, own)}>
-      <div
-        className="glass-card"
-        data-preview="glass"
-        style={{
-          left: `${place.x}%`,
-          top: `${place.y}%`,
-          backgroundColor: parts.tint,
-          backgroundImage: parts.noise ?? undefined,
-          WebkitBackdropFilter: parts.filter,
-          backdropFilter: parts.filter,
-          border: glass.borderWidth > 0 ? parts.border : undefined,
-          borderRadius: parts.radius,
-          boxShadow: glass.shadow ? parts.shadow : undefined,
-          color: dark ? "#0f172a" : "#ffffff",
-        }}
-        onPointerDown={down}
-        onPointerMove={move}
-        onPointerUp={() => (held.current = null)}
-        onPointerCancel={() => (held.current = null)}
-      >
-        <p className="glass-title">{t("Frosted, not foggy")}</p>
-        <p>{t("Blur and saturation act on whatever sits behind this card.")}</p>
+    <>
+      <div className="scene" style={backdropStyle(glass.backdrop, own)}>
+        <div
+          className="glass-card"
+          data-preview="glass"
+          style={{
+            left: `${place.x}%`,
+            top: `${place.y}%`,
+            backgroundColor: parts.tint,
+            backgroundImage: parts.noise ?? undefined,
+            WebkitBackdropFilter: parts.filter,
+            backdropFilter: parts.filter,
+            border: glass.borderWidth > 0 ? parts.border : undefined,
+            borderRadius: parts.radius,
+            boxShadow: glass.shadow ? parts.shadow : undefined,
+            color: dark ? "#0f172a" : "#ffffff",
+          }}
+          onPointerDown={down}
+          onPointerMove={move}
+          onPointerUp={() => (held.current = null)}
+          onPointerCancel={() => (held.current = null)}
+        >
+          <p className="glass-title">{t("Frosted, not foggy")}</p>
+          <p>{t("Blur and saturation act on whatever sits behind this card.")}</p>
+        </div>
       </div>
-      <Lamp className="small" name={t("Move the glass")} x={place.x} y={place.y} color="#ffffff" onMove={(x, y) => setPlace({ x, y })} />
-    </div>
+      <div className="handles">
+        <Lamp className="small" name={t("Move the glass")} x={place.x} y={place.y} color="#ffffff" onMove={(x, y) => setPlace({ x, y })} />
+      </div>
+    </>
   );
 }
 
@@ -100,7 +104,6 @@ export function GlassPanel() {
   return (
     <>
       <Group title="Glass" open>
-        <Slider label="Backdrop blur" value={glass.blur} min={0} max={60} step={0.5} unit="px" onChange={(blur) => set({ blur }, "blur")} />
         <Slider label="Saturation" value={glass.saturation} min={0} max={300} step={5} unit="%" onChange={(saturation) => set({ saturation }, "saturation")} />
         <ColorField label="Tint" color={glass.tint} alpha={glass.tintAlpha} onChange={(tint, tintAlpha) => set(tintAlpha === undefined ? { tint } : { tint, tintAlpha }, "tint")} />
         <Slider label="Tint opacity" value={Math.round(glass.tintAlpha * 100)} min={0} max={100} unit="%" onChange={(value) => set({ tintAlpha: value / 100 }, "tint-alpha")} />

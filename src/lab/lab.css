@@ -3,7 +3,7 @@
   one side and one long line below. Where the plate turns its corner towards the light, the corner is round.
 */
 :root:has(.lab) {
-  --k-toast-bottom: 176px;
+  --k-toast-bottom: 172px;
 }
 .lab {
   --side: 368px;
@@ -17,12 +17,16 @@
 .stage {
   position: relative;
   grid-area: stage;
-  container-type: size;
-  overflow: hidden;
-  border-radius: 0 0 var(--corner) 0;
 }
 [dir="rtl"] .stage {
-  border-radius: 0 0 0 var(--corner);
+  --round: 0 0 0 var(--corner);
+}
+/* The frame keeps to the same lines as the settings below it. */
+:root:has(.lab) :is(.top, .bottom) {
+  --margin: 24px;
+}
+:root:has(.lab) .top-end {
+  padding-inline-end: 8px;
 }
 .lab[data-folded] {
   grid-template: "stage stage" minmax(0, 1fr) "bar corner" auto / minmax(0, 1fr) var(--side);
@@ -31,7 +35,7 @@
   display: none;
 }
 .lab[data-folded] .stage {
-  border-radius: 0;
+  --round: 0;
 }
 .checks {
   background: repeating-conic-gradient(#ffffff 0 25%, #d8d3e4 0 50%) 0 0 / 20px 20px;
@@ -39,12 +43,25 @@
 
 /* --- The stage --- */
 .scene,
-.glow {
+.glow,
+.handles {
   position: absolute;
   inset: 0;
 }
 .scene {
+  container-type: size;
   overflow: hidden;
+  border-radius: var(--round, 0 0 var(--corner) 0);
+}
+/* Whatever can be taken stays in reach, also when it has been moved below the corner with the name. */
+.handles {
+  z-index: 25;
+  container-type: size;
+  overflow: clip;
+  pointer-events: none;
+}
+.handles > * {
+  pointer-events: auto;
 }
 .lamp[data-selected] {
   outline-width: 4px;
@@ -60,11 +77,16 @@
   width: 16px;
 }
 /* A line through a point, and a grip at its end that turns it. */
-.aim {
+.aim,
+.grip {
   --reach: min(34cqw, 34cqh);
+}
+.grip.sun {
+  --reach: min(40cqw, 38cqh);
+}
+.aim {
   position: absolute;
   inset: 0;
-  z-index: 2;
   pointer-events: none;
 }
 .aim-line {
@@ -99,7 +121,6 @@
   width: 44px;
   height: 44px;
   margin: -22px 0 0 -22px;
-  pointer-events: auto;
 }
 .headline {
   position: absolute;
@@ -125,9 +146,6 @@
 .headline p:active {
   cursor: grabbing;
 }
-.sun {
-  --reach: min(40cqw, 38cqh);
-}
 .shadow-box {
   position: absolute;
   left: 50%;
@@ -145,8 +163,20 @@
   padding: 0.12em 0.06em;
   line-height: 1.1;
   text-align: center;
-  overflow-wrap: anywhere;
+  text-wrap: balance;
+  overflow-wrap: normal;
   translate: -50% -50%;
+}
+/* A word about the stage, on a small plate in its corner. */
+.stage-note {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  padding: 10px 18px 8px 24px;
+  border-top-right-radius: 18px;
+  background: var(--plate);
+  color: var(--muted);
+  font-size: 15px;
 }
 .glass-card {
   position: absolute;
@@ -154,7 +184,8 @@
   gap: 12px;
   width: min(440px, 80%);
   padding: 44px 32px 36px;
-  font-size: 18px;
+  font-size: clamp(15px, 4.2cqh, 18px);
+  line-height: 1.4;
   text-align: start;
   translate: -50% 0;
   cursor: grab;
@@ -163,7 +194,7 @@
   -webkit-user-select: none;
 }
 .glass-title {
-  font: 900 40px/1 var(--display);
+  font: 900 clamp(26px, 9cqh, 40px) / 1 var(--display);
   letter-spacing: -0.04em;
 }
 .shape-scene {
@@ -205,7 +236,7 @@
 
 .fold {
   position: absolute;
-  z-index: 4;
+  z-index: 26;
   inset-inline-end: 0;
   top: 50%;
   display: grid;
@@ -291,14 +322,17 @@
   text-align: center;
   overflow-wrap: anywhere;
 }
-.door:hover:not(:disabled) {
+.door:hover {
   background: var(--field);
 }
 .door[aria-expanded="true"] {
   background: var(--strong);
   color: var(--on-strong);
 }
-.door:disabled,
+.door[data-off] {
+  color: var(--muted);
+  font-weight: 400;
+}
 .icon-button:disabled,
 .op:disabled {
   color: var(--edge);
@@ -398,7 +432,7 @@
   height: 38px;
   border: 1.5px solid var(--edge);
   border-radius: 11px;
-  background: var(--plate);
+  background-color: var(--plate);
   font-size: 15px;
 }
 .lab :is(input[type="text"], input[type="search"]) {
@@ -409,12 +443,15 @@
   max-width: 100%;
   padding: 0 32px 0 11px;
   appearance: none;
-  background: linear-gradient(45deg, transparent 50%, var(--ink) 50%) calc(100% - 16px) 50% / 5px 5px no-repeat, linear-gradient(135deg, var(--ink) 50%, transparent 50%) calc(100% - 11px) 50% / 5px 5px no-repeat, var(--plate);
+  background-image: linear-gradient(45deg, transparent 50%, var(--ink) 50%), linear-gradient(135deg, var(--ink) 50%, transparent 50%);
+  background-position: calc(100% - 17px) 50%, calc(100% - 12px) 50%;
+  background-size: 5.5px 5.5px;
+  background-repeat: no-repeat;
   font-weight: 500;
 }
 [dir="rtl"] .lab select {
   padding: 0 11px 0 32px;
-  background-position: 11px 50%, 16px 50%, 0 0;
+  background-position: 12px 50%, 17px 50%;
 }
 .lab option {
   background: var(--plate);
@@ -863,6 +900,8 @@
   gap: 10px;
   align-content: center;
   min-width: 0;
+  /* As high for every tool, so that the light keeps its size. */
+  min-height: 158px;
   padding: 16px 12px 16px 24px;
   container-type: inline-size;
 }
@@ -978,7 +1017,16 @@
   gap: 8px 14px;
 }
 .ruler-fields .ops {
-  margin-inline-start: auto;
+  margin-inline: auto -8px;
+}
+.bar .number {
+  width: 76px;
+}
+.bar .colour[data-bare] {
+  grid-template-columns: auto 100px;
+}
+.bar .op {
+  padding-inline: 8px;
 }
 .named {
   display: inline-flex;
@@ -1019,7 +1067,11 @@
   align-items: center;
   gap: 14px;
 }
-.long-head label {
+.long-head .parts {
+  flex: 1;
+  justify-content: flex-end;
+}
+.long-head > label {
   font: 800 20px/1.1 var(--display);
   letter-spacing: -0.02em;
 }
@@ -1045,6 +1097,12 @@
 .lab .long input[type="range"]::-moz-range-thumb {
   width: 32px;
   height: 32px;
+}
+/* Values of equal weight, side by side. */
+.row {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+  gap: 12px 28px;
 }
 .outlines {
   display: flex;
@@ -1096,7 +1154,7 @@
   font-variant-numeric: tabular-nums;
   text-align: end;
 }
-@container (max-width: 1020px) {
+@container (max-width: 1000px) {
   .bar .ops .op span {
     position: absolute;
     width: 1px;
@@ -1145,7 +1203,7 @@
 
 /* --- Plates on the corner of the light --- */
 .plates {
-  z-index: 5;
+  z-index: 30;
   grid-area: stage;
   align-self: end;
   justify-self: end;
@@ -1314,6 +1372,15 @@
   height: auto;
   max-height: 210px;
 }
+.btn-long {
+  justify-content: flex-start;
+  overflow: hidden;
+}
+.btn-long span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
 .empty {
   display: grid;
   gap: 16px;
@@ -1344,10 +1411,12 @@
   background: var(--strong);
   color: var(--on-strong);
 }
-.size-shape {
+.size-small {
+  display: grid;
   flex: none;
-  border: 2px solid currentColor;
-  border-radius: 4px;
+  place-items: center;
+  width: 38px;
+  height: 38px;
 }
 .working {
   display: flex;
@@ -1455,11 +1524,20 @@
 
 /*
   Small screens: the light stays at the top while the settings go past below it, and what leaves the lab stays at
-  the bottom edge. A plate takes the place of the settings.
+  the bottom edge. A plate takes the place of the settings. The frame closes above the light, so that no part of it
+  is out of reach.
 */
 @media (max-width: 960px) {
   :root:has(.lab) {
+    --stage: max(240px, 34svh);
     --k-toast-bottom: 132px;
+    scroll-padding-block: calc(var(--stage) + 12px) 136px;
+  }
+  :root:has(.lab) .top {
+    background: var(--plate);
+  }
+  :root:has(.lab) .top-tab::after {
+    display: none;
   }
   .lab,
   .lab[data-folded] {
@@ -1467,25 +1545,18 @@
     flex-direction: column;
     height: auto;
     min-height: 0;
+    padding-top: 64px;
   }
-  .stage,
-  [dir="rtl"] .stage {
+  .lab .stage {
+    --round: 0 0 22px 22px;
+  }
+  .stage {
     position: sticky;
     z-index: 4;
     top: 0;
     flex: none;
-    height: max(270px, 42svh);
-    border-radius: 0;
-  }
-  .stage::after {
-    content: "";
-    position: absolute;
-    z-index: 6;
-    inset: auto 0 -1px;
-    height: 23px;
-    border-radius: 22px 22px 0 0;
+    height: var(--stage);
     background: var(--plate);
-    pointer-events: none;
   }
   .lab[data-folded] .stage {
     height: calc(100svh - 124px);
@@ -1497,34 +1568,78 @@
   .fold,
   [dir="rtl"] .fold {
     top: auto;
-    bottom: 34px;
+    bottom: 22px;
     width: 44px;
     height: 48px;
     margin: 0;
   }
-  .aim {
-    --reach: min(30cqw, 27cqh);
+  .stage-note {
+    padding-block: 6px;
+    font-size: 14px;
   }
-  .shape-box {
-    margin-top: 14px;
-    width: min(60cqw, 60cqh);
+  .glass-card {
+    padding: 34px 22px 20px;
   }
   .tools {
-    padding: 2px 16px 12px;
+    padding: 14px 16px 10px;
   }
   .tool-list {
-    grid-template-columns: repeat(6, minmax(76px, 1fr));
-    margin-inline: -16px;
-    padding: 4px 16px;
-    overflow-x: auto;
-    scrollbar-width: none;
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    gap: 4px;
+  }
+  .tool {
+    min-height: 60px;
+    padding: 6px 1px;
+    border-radius: 12px;
+    font-size: 12.5px;
+    letter-spacing: -0.01em;
   }
   .bar,
   [dir="rtl"] .bar {
+    min-height: 0;
     padding: 8px 16px 18px;
   }
   .ruler-line {
     margin-inline: 21px;
+  }
+  .ruler-fields {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto auto;
+    align-items: end;
+    gap: 10px 12px;
+  }
+  .ruler-fields .colour[data-bare] {
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+  .ruler-fields .named {
+    display: grid;
+    gap: 4px;
+  }
+  .ruler-fields .ops {
+    grid-column: 1 / -1;
+    justify-content: space-between;
+    margin-inline: -8px;
+  }
+  .long-head {
+    flex-wrap: wrap;
+  }
+  .long-head .parts {
+    flex: 1 0 100%;
+    justify-content: space-between;
+  }
+  .row {
+    gap: 14px 32px;
+  }
+  .transport {
+    flex-wrap: wrap;
+    gap: 6px 12px;
+  }
+  .transport-time {
+    margin-inline-start: auto;
+  }
+  .transport input[type="range"] {
+    flex: 1 0 100%;
+    order: 1;
   }
   .panel {
     overflow: visible;
@@ -1543,8 +1658,22 @@
   .lab .number input {
     height: 100%;
   }
-  .number {
+  .number,
+  .bar .number {
     width: 92px;
+  }
+  /* A name above, and its slider next to its number. */
+  .slider label {
+    grid-area: 1 / 1 / 2 / -1;
+  }
+  .slider input[type="range"] {
+    grid-area: 2 / 1;
+  }
+  .slider .number {
+    grid-area: 2 / 2;
+  }
+  .slider .hint {
+    grid-row: 3;
   }
   .pot {
     width: 44px;
@@ -1556,11 +1685,12 @@
   }
   .op,
   .panel .seg label,
-  .plate .seg label {
+  .plate .seg label,
+  .transport .seg label {
     min-height: 44px;
   }
   .lab input[type="range"] {
-    height: 40px;
+    height: 44px;
   }
   .quick button {
     width: 32px;
@@ -1582,6 +1712,7 @@
   }
   .plates {
     display: block;
+    z-index: auto;
     width: 100%;
     max-height: none;
     overflow: visible;
@@ -1589,7 +1720,7 @@
   .plate {
     overflow: visible;
     min-height: 44svh;
-    padding: 0 16px 28px;
+    padding: 10px 16px 28px;
   }
   .plate > header,
   [dir="rtl"] .plate > header {
@@ -1597,8 +1728,22 @@
     margin-inline: 0 -8px;
     padding: 0;
   }
-  .headline p {
-    max-width: 94cqw;
+}
+@media (max-width: 860px) {
+  .lab,
+  .lab[data-folded] {
+    padding-top: 56px;
+  }
+}
+@media (max-width: 359px) {
+  .ruler-fields {
+    grid-template-columns: 1fr 1fr;
+  }
+  .ruler-fields .colour {
+    grid-column: 1 / -1;
+  }
+  .ruler-fields .number {
+    width: 100%;
   }
 }
 @media (min-width: 640px) and (max-width: 960px) {
@@ -1611,10 +1756,9 @@
   }
 }
 @media (max-width: 960px) and (max-height: 520px) {
-  .stage,
-  [dir="rtl"] .stage {
-    height: 60svh;
-    min-height: 0;
+  :root:has(.lab) {
+    --stage: 58svh;
+    scroll-padding-bottom: 12px;
   }
   .corner {
     position: static;

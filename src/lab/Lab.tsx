@@ -4,17 +4,17 @@ import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } fro
 import { SAMPLE_LABEL } from "@/engine/designs";
 import { moves } from "@/engine/finish";
 import type { Side } from "@/engine/motion";
-import { type Format, getOutput } from "@/engine/output";
+import { FORMATS, type Format, getOutput } from "@/engine/output";
 import { surprise } from "@/engine/random";
 import { mergeSaved, readSaved } from "@/engine/saved";
-import { type LabState, TOOLS, TOOL_LABELS, type ToolData, type ToolId, applyToolData, cleanState, defaultState, forgetOldState, readOldState } from "@/engine/state";
+import { type LabState, TOOLS, TOOL_LABELS, type ToolData, type ToolId, applyToolData, asNew, cleanState, defaultState, forgetOldState, readOldState } from "@/engine/state";
 import { plural, t } from "@/i18n";
-import { copy, isWriting, toast, useCommands, useDraft, useHistory, useIntake } from "@/kit";
+import { copy, isWriting, removeKey, toast, useCommands, useDraft, useHistory, useIntake } from "@/kit";
 import { StrokeProvider } from "@/ui/stroke";
 import { useLocale } from "@/use-locale";
 import { linkTo, readAddress } from "./address";
 import { makeClock } from "./clock";
-import { type Drawer, type HeadlineSize, type Lab as LabParts, LabContext, hasFinish } from "./context";
+import { type Drawer, type HeadlineSize, type Lab as LabParts, LabContext, hasFinish, hasPicture } from "./context";
 import { Corner } from "./Corner";
 import { CodePlate } from "./drawers/CodePlate";
 import { ImagePlate } from "./drawers/ImagePlate";
@@ -61,7 +61,7 @@ export function Lab() {
   useLocale();
   const history = useHistory<LabState>(defaultState, 100);
   const { value: state, set, amend, reset, undo } = history;
-  /** The very first design. As long as nothing has changed, there is nothing to keep. */
+  /** The design everyone begins with. As long as nothing has been done, there is nothing to keep. */
   const [first] = useState(state);
   const [side, setSideOnly] = useState<Side>("start");
   const [part, setPart] = useState("");
@@ -112,10 +112,10 @@ export function Lab() {
     peek(null);
   }, []);
   const take = useCallback(
-    (item: ToolData) => {
+    (item: ToolData, from?: string) => {
       setSide("start");
       setPart("");
-      set((now) => applyToolData(now, item));
+      set((now) => applyToolData(now, item, from));
     },
     [set, setSide],
   );
@@ -123,12 +123,22 @@ export function Lab() {
     setSide("start");
     setPart("");
     amend((now) => ({ ...now, tool }));
-    if (!hasFinish(tool)) setDrawer((now) => (now === "image" || now === "presets" ? null : now));
+    // A plate that has nothing for the next tool goes.
+    setDrawer((now) => ((now === "image" && !hasPicture(tool)) || (now === "presets" && !hasFinish(tool)) ? null : now));
   };
 
   // --- What is kept, and what a link asks for ------------------------------------------------
-  const draft = useDraft<LabState>("lab", state === first ? null : state, (stored) => reset(cleanState(stored)));
+  const untouched = state === first && !history.canUndo && !history.canRedo && format === "css";
+  const draft = useDraft<LabState & { format: Format }>("lab", untouched ? null : { ...state, format }, (stored) => {
+    reset(cleanState(stored));
+    setFormat(FORMATS.find((one) => one === stored.format) ?? "css");
+  });
   const { ready, savedAt } = draft;
+  useEffect(() => {
+    // The first thing a browser stores takes it longest. With that done early, a change made right before the page
+    // is closed is not the first.
+    void removeKey("lab-none").catch(() => undefined);
+  }, []);
   useEffect(() => {
     if (!ready) return;
     if (savedAt === null) {
@@ -210,7 +220,7 @@ export function Lab() {
   const surpriseMe = () => {
     setSide("start");
     setPart("");
-    set(surprise);
+    set((now) => asNew(surprise(now)));
   };
 
   const light = hasFinish(state.tool) ? state[state.tool] : null;
@@ -230,7 +240,7 @@ export function Lab() {
     { id: "save", title: "Save this design", group: "Export", keys: "mod+s", run: () => open("saved"), also: "favourites shelf" },
     { id: "open", title: "Open a picture or a file with designs", group: "Export", keys: "mod+o", run: intake.pick, also: "import" },
     { id: "code", title: "Code", group: "Export", keys: "c", run: () => open(drawer === "code" ? null : "code") },
-    { id: "image", title: "Export image", group: "Export", keys: "i", when: light !== null, run: () => open("image"), also: "png svg download" },
+    { id: "image", title: "Export image", group: "Export", keys: "i", when: hasPicture(state.tool), run: () => open("image"), also: "png svg download" },
     { id: "share", title: "Copy a link to this design", group: "Export", keys: "l", run: share },
     { id: "fold", title: folded ? "Show the controls" : "Hide the controls", group: "View", keys: "h", run: () => setFolded(!folded) },
     { id: "close", title: "Close the plate", group: "View", keys: "escape", when: drawer !== null, whileWriting: true, onlyKeys: true, run: () => open(null) },

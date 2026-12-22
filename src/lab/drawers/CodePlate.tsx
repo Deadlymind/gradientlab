@@ -29,7 +29,7 @@ export function CodePlate() {
         options={(["css", "vars", "tailwind", "svg"] as const).map((value) => ({ value, label: value === "vars" ? FORMAT_NAMES[value] : <span translate="no">{FORMAT_NAMES[value]}</span>, disabled: output[value] === null }))}
         onChange={setFormat}
       />
-      <Code text={code} label={t("Code")} className={shown === "tailwind" ? "code-wrap" : ""} />
+      <Code text={code} label={t("Code")} className="code-wrap" />
       {output.svg === null && output.notes.svg ? <p className="hint">{output.notes.svg}</p> : null}
       {note ? <p className="hint">{note}</p> : null}
     </Plate>

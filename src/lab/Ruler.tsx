@@ -145,7 +145,7 @@ export function Ruler({ layer, onChange }: { layer: GradientLayer; onChange: Edi
           <Op icon={FlipHorizontal2} label="Reverse" hint="Turns the order of the stops round" onClick={() => onChange(reverseStops)} />
           <Op icon={MoveHorizontal} label="Space evenly" onClick={() => onChange(spaceEvenly)} />
           <Op icon={Repeat2} label="Mirror" hint="Goes there and back again" disabled={!canMirror(layer)} why={t("{count} stops are the most a layer can have.", { count: MAX_STOPS })} onClick={() => onChange(mirrorStops)} />
-          <Op icon={Trash2} label="Remove stop" disabled={few} why="A gradient needs at least two stops." onClick={() => remove(stop.id)} />
+          <Op icon={Trash2} label="Remove stop" bare disabled={few} why="A gradient needs at least two stops." onClick={() => remove(stop.id)} />
         </div>
       </div>
     </div>

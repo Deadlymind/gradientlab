@@ -14,7 +14,7 @@ const open = async (page: Page, address = "/lab/") => {
 const light = (page: Page) => page.locator('.stage [data-preview]').first();
 const paintOf = (part: Locator) => part.evaluate((one) => getComputedStyle(one).backgroundImage);
 const clipboard = (page: Page) => page.evaluate(() => navigator.clipboard.readText());
-const tool = (page: Page, name: (typeof TOOLS)[number]) => page.getByRole("radio", { name, exact: true }).check({ force: true });
+const tool = (page: Page, name: (typeof TOOLS)[number]) => page.getByRole("radio", { name, exact: true }).check();
 /** The code as somebody would paste it. */
 const copied = async (page: Page, button = "Copy CSS"): Promise<string> => {
   await page.evaluate(() => navigator.clipboard.writeText(""));
@@ -163,9 +163,9 @@ test("movement: two states, run on the stage and written as keyframes", async ({
   const one = await paintOf(light(page));
   await expect.poll(() => paintOf(light(page))).not.toBe(one);
 
-  await page.locator(".transport").getByRole("radio", { name: "Start" }).check({ force: true });
+  await page.locator(".transport").getByRole("radio", { name: "Start" }).check();
   expect(await paintOf(light(page))).toContain("135deg");
-  await page.locator(".transport").getByRole("radio", { name: "End" }).check({ force: true });
+  await page.locator(".transport").getByRole("radio", { name: "End" }).check();
   expect(await paintOf(light(page))).toContain("225deg");
   await page.locator(".ruler-fields .colour-text").fill("#ff0000");
   const code = await copied(page);
@@ -218,6 +218,87 @@ test("a PNG and an SVG in the size that was asked for", async ({ page }) => {
   expect(text).toContain("linearGradient");
 });
 
+test("nothing gets lost: closed right after the first change, and after everything was undone", async ({ page }) => {
+  await open(page);
+  const start = await paintOf(light(page));
+  // The first change this browser ever keeps, and the page goes at once.
+  await page.getByRole("slider", { name: "Gradient angle" }).first().focus();
+  await page.keyboard.press("Shift+ArrowRight");
+  await page.reload();
+  await settle(page);
+  const kept = await page.evaluate(
+    () =>
+      new Promise<string>((resolve) => {
+        const request = indexedDB.open("loadout");
+        request.onsuccess = () => {
+          const all = request.result.transaction("drafts").objectStore("drafts").getAllKeys();
+          all.onsuccess = () => resolve(all.result.join());
+        };
+      }),
+  );
+  await expect.poll(() => paintOf(light(page)), `the store holds: ${kept}`).toContain("150deg");
+
+  await page.getByRole("button", { name: "Reverse" }).click();
+  await page.getByRole("combobox", { name: "Code format" }).selectOption("tailwind");
+  await page.getByRole("button", { name: "Undo" }).click();
+  await page.waitForTimeout(900);
+  await page.reload();
+  await settle(page);
+  // What was undone stays undone.
+  await expect.poll(() => paintOf(light(page))).toBe(start.replace("135deg", "150deg"));
+  await expect(page.getByRole("button", { name: "Copy Tailwind" })).toBeVisible();
+});
+
+test("a lamp in the corner below the name can be taken again", async ({ page }) => {
+  await open(page, "/lab/?tool=mesh");
+  const lamp = page.locator(".stage .lamp").first();
+  const before = await lamp.boundingBox();
+  await drag(page, lamp, -(before?.x ?? 0) + 10, -(before?.y ?? 0) + 6);
+  await expect(lamp).toHaveAttribute("aria-valuetext", /^[0-4]% from the left, [0-5]% from the top$/);
+  await drag(page, lamp, 300, 240);
+  await expect(lamp).toHaveAttribute("aria-valuetext", /^[23]\d% from the left, [34]\d% from the top$/);
+});
+
+test("a shape leaves as a picture with nothing around it", async ({ page }) => {
+  await open(page, "/lab/?tool=shape");
+  await page.getByRole("radio", { name: "Clip-path" }).check();
+  await page.getByRole("button", { name: "Rhombus" }).click();
+  await page.getByRole("button", { name: "Image", exact: true }).click();
+  await page.getByRole("spinbutton", { name: "Width in pixels" }).fill("120");
+  await page.getByRole("spinbutton", { name: "Height in pixels" }).fill("60");
+  const [download] = await Promise.all([page.waitForEvent("download"), page.getByRole("button", { name: "Download PNG" }).click()]);
+  expect(download.suggestedFilename()).toBe("shape-120x60.png");
+  const { width, height, colours } = await pixels(page, download, [[0.05, 0.05], [0.95, 0.05], [0.5, 0.5], [0.05, 0.95], [0.5, 0.06], [0.95, 0.95]]);
+  expect([width, height]).toEqual([120, 60]);
+  expect(colours.map((colour) => colour[3])).toEqual([0, 0, 255, 0, 255, 0]);
+  const [drawing] = await Promise.all([page.waitForEvent("download"), page.getByRole("button", { name: "Download SVG" }).click()]);
+  expect(await readFile(await drawing.path(), "utf8")).toContain('<clipPath id="shape"><path d="M60 0L120 30L60 60L0 30Z"/></clipPath>');
+
+  // Text can only be drawn by a browser. The button says so.
+  await tool(page, "Text");
+  await expect(page.locator(".plate")).toHaveCount(0);
+  await page.getByRole("button", { name: "Image", exact: true }).click();
+  await expect(page.locator(".k-toasts")).toContainText("Only a gradient, a mesh or a shape can be exported as an image.");
+});
+
+test("a sample text always fits on the stage", async ({ page }) => {
+  await page.setViewportSize(sizes.phone);
+  await open(page, "/lab/?tool=text");
+  const inside = async () => {
+    const [stage, sample] = await Promise.all([page.locator(".stage").boundingBox(), page.locator(".text-sample").boundingBox()]);
+    if (!stage || !sample) return false;
+    return sample.x >= stage.x && sample.x + sample.width <= stage.x + stage.width && sample.y >= stage.y && sample.y + sample.height <= stage.y + stage.height;
+  };
+  await expect.poll(inside).toBe(true);
+  await expect(page.locator(".stage-note")).toContainText("so that all of it fits");
+  await page.getByRole("textbox", { name: "Sample text" }).fill("Donaudampfschifffahrtsgesellschaftskapitänsmützenabzeichen");
+  await expect.poll(inside).toBe(true);
+  await page.getByRole("textbox", { name: "Sample text" }).fill("Hi");
+  await expect(page.locator(".stage-note")).toHaveCount(0);
+  // The code keeps the size that was set.
+  expect(await copied(page)).toContain("800 120px/1.1");
+});
+
 test("designs are saved with a name, found, renamed, deleted, brought back, exported and imported", async ({ page }) => {
   await open(page);
   await page.keyboard.press("Control+s");
@@ -234,6 +315,15 @@ test("designs are saved with a name, found, renamed, deleted, brought back, expo
   await page.getByRole("button", { name: "Save", exact: true }).click();
   await shelf.getByRole("button", { name: /Sea at noon/ }).first().click();
   await expect(page.getByRole("radio", { name: "Gradient", exact: true })).toBeChecked();
+
+  // Changed after it was saved, it can be saved over, and that can be taken back.
+  await expect(page.getByRole("button", { name: /^Update/ })).toHaveCount(0);
+  await page.locator(".bar").getByRole("button", { name: "Reverse" }).click();
+  await page.getByRole("button", { name: "Update “Sea at noon”" }).click();
+  await expect(page.locator(".k-toasts")).toContainText("Updated “Sea at noon”");
+  await expect(page.getByRole("button", { name: /^Update/ })).toHaveCount(0);
+  await page.locator(".k-toast", { hasText: "Updated" }).getByRole("button", { name: "Undo" }).click();
+  await expect(page.getByRole("button", { name: "Update “Sea at noon”" })).toBeVisible();
 
   await shelf.getByRole("button", { name: "Rename Sea at noon" }).click();
   await page.keyboard.type("Sea at night");
@@ -322,8 +412,8 @@ test("the text check measures the headline and can make it readable", async ({ p
   await page.getByRole("switch", { name: "Lay a headline over it" }).click();
   const headline = page.locator(".headline p");
   await expect(headline).toHaveText("Can you read this?");
-  await page.getByRole("radio", { name: "My own" }).check({ force: true });
-  await page.locator(".group", { hasText: "Text check" }).getByRole("textbox", { name: "Text colour" }).fill("#ffffff");
+  await page.getByRole("radio", { name: "My own" }).check();
+  await page.locator(".group", { hasText: "Text check" }).locator(".colour-text").fill("#ffffff");
   await expect(page.locator(".verdict")).toContainText("Too faint");
   await page.getByRole("button", { name: "Add a veil that makes it readable" }).click();
   await expect(page.locator(".verdict")).toContainText("Readable where it stands");
@@ -356,7 +446,7 @@ test("every other tool writes what it shows", async ({ page }) => {
   await tool(page, "Shape");
   await drag(page, page.getByRole("slider", { name: "Top edge handle" }).first(), 40, 0);
   expect(await copied(page)).toMatch(/border-radius: \d+% \d+% \d+% \d+% \/ /);
-  await page.getByRole("radio", { name: "Clip-path" }).check({ force: true });
+  await page.getByRole("radio", { name: "Clip-path" }).check();
   await page.getByRole("button", { name: "Star" }).click();
   await expect(page.locator(".shape-box .lamp")).toHaveCount(10);
   expect(await copied(page)).toContain("clip-path: polygon(50% 0%, 61% 35%");
@@ -415,7 +505,7 @@ for (const size of ["desktop", "phone"] as const) {
       await tool(page, name);
       await look(name.toLowerCase().replace(" ", "-"));
     }
-    await page.getByRole("radio", { name: "Clip-path" }).check({ force: true });
+    await page.getByRole("radio", { name: "Clip-path" }).check();
     await look("polygon");
     await tool(page, "Gradient");
     for (const [button, name] of [["Presets", "presets"], ["Paste CSS", "paste"], ["Code", "code"], ["Image", "image"], ["Save", "saved"]] as const) {

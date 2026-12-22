@@ -41,14 +41,16 @@ type OpProps = {
   disabled?: boolean;
   /** Why it cannot be used right now. */
   why?: string;
+  /** Only the drawing, where everyone knows it. */
+  bare?: boolean;
   className?: string;
   onClick: () => void;
 };
-export function Op({ icon: Icon, label, hint, disabled, why, className = "", onClick }: OpProps) {
+export function Op({ icon: Icon, label, hint, disabled, why, bare, className = "", onClick }: OpProps) {
   return (
     <button type="button" className={`op ${className}`} disabled={disabled} title={(disabled && why) || hint || label} onClick={onClick}>
       <Icon size={18} strokeWidth={2} aria-hidden="true" />
-      <span>{label}</span>
+      <span className={bare ? "sr" : undefined}>{label}</span>
     </button>
   );
 }
@@ -72,14 +74,21 @@ export function Parts({ label, parts, chosen, onChoose, children }: { label: str
   );
 }
 
+/** A few values of equal weight, side by side on the bar. */
+export function Row({ children }: { children: ReactNode }) {
+  return <div className="row">{children}</div>;
+}
+
+type LongProps = { label: string; value: number; min: number; max: number; step?: number; unit: string; marks: readonly number[]; onChange: (value: number) => void; /** What stands in the same row as its name. */ children?: ReactNode };
 /** The main line of a tool: a slider as long as the bar, with its scale. */
-export function LongSlider({ label, value, min, max, step = 1, unit, marks, onChange }: { label: string; value: number; min: number; max: number; step?: number; unit: string; marks: readonly number[]; onChange: (value: number) => void }) {
+export function LongSlider({ label, value, min, max, step = 1, unit, marks, onChange, children }: LongProps) {
   const id = useId();
   return (
     <div className="long">
       <div className="long-head">
         <label htmlFor={id}>{label}</label>
         <NumberField id={id} value={value} min={min} max={max} step={step} unit={unit} onChange={onChange} />
+        {children}
       </div>
       <div className="long-line" dir="ltr">
         <input type="range" aria-label={label} aria-valuetext={`${value} ${unit}`} min={min} max={max} step={step} value={value} style={{ "--share": clamp((value - min) / (max - min), 0, 1) } as CSSProperties} onChange={(event) => onChange(Number(event.target.value))} />

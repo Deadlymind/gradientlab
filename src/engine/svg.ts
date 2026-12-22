@@ -3,10 +3,10 @@ import { formatColor, round } from "./color";
 import { type Grain, type Veil, grainSvg } from "./finish";
 import { type GradientLayer, linearLength, outputSpace, radialRadii, stopFractions, subdivide } from "./gradient";
 
-type Extra = { base?: string; veil?: Veil; grain?: Grain };
+type Extra = { base?: string; veil?: Veil; grain?: Grain; /** The path of an outline. Nothing is drawn outside it. */ clip?: string };
 
 /** An SVG drawing of the layers, or null when a layer has no SVG equivalent (conic gradients). */
-export function layersToSvg(layers: readonly GradientLayer[], w: number, h: number, { base, veil, grain }: Extra = {}): string | null {
+export function layersToSvg(layers: readonly GradientLayer[], w: number, h: number, { base, veil, grain, clip }: Extra = {}): string | null {
   if (layers.some((l) => l.type === "conic")) return null;
   const n = (v: number) => round(v, 3);
   const defs: string[] = [];
@@ -54,5 +54,7 @@ export function layersToSvg(layers: readonly GradientLayer[], w: number, h: numb
     defs.push(`    ${filter.replaceAll("'", '"').replace('id="g"', 'id="grain"')}`);
     rects.push(`  <rect width="${w}" height="${h}" filter="url(#grain)"/>`);
   }
-  return `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}">\n  <defs>\n${defs.join("\n")}\n  </defs>\n${rects.join("\n")}\n</svg>`;
+  if (clip) defs.push(`    <clipPath id="shape"><path d="${clip}"/></clipPath>`);
+  const drawn = clip ? `  <g clip-path="url(#shape)">\n${rects.map((rect) => `  ${rect}`).join("\n")}\n  </g>` : rects.join("\n");
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}">\n  <defs>\n${defs.join("\n")}\n  </defs>\n${drawn}\n</svg>`;
 }

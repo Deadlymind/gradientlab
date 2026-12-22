@@ -35,6 +35,8 @@ export type LabState = {
   glass: GlassDesign;
   shape: ShapeDesign;
   check: TextCheck;
+  /** The saved design that the work in a tool came from, so that it can be brought up to date. */
+  from: Partial<Record<ToolId, string>>;
 };
 
 export type ToolData = { [K in ToolId]: { tool: K; data: LabState[K] } }[ToolId];
@@ -97,6 +99,7 @@ export function defaultState(): LabState {
       clip: { type: "polygon", points: CLIP_PRESETS[5].points(), cx: 50, cy: 50, r: 45, rx: 48, ry: 34, top: 8, right: 8, bottom: 8, left: 8, round: 24 },
     },
     check: defaultCheck(),
+    from: {},
   });
 }
 
@@ -345,12 +348,17 @@ export function cleanState(v: unknown): LabState {
     glass: cleanGlass(r.glass, d.glass),
     shape: r.shape ? cleanShape(r.shape, d.shape) : d.shape,
     check: cleanCheck(r.check),
+    from: Object.fromEntries(TOOLS.flatMap((tool) => (typeof obj(r.from)[tool] === "string" ? [[tool, String(obj(r.from)[tool]).slice(0, 40)]] : []))),
   };
 }
 
-export function applyToolData(state: LabState, item: ToolData): LabState {
-  return { ...state, tool: item.tool, [item.tool]: item.data } as LabState;
+/** Puts a design in the place of the one in its tool. `from` is its name on the shelf, if it has one. */
+export function applyToolData(state: LabState, item: ToolData, from?: string): LabState {
+  return { ...state, tool: item.tool, [item.tool]: item.data, from: { ...state.from, [item.tool]: from } } as LabState;
 }
+
+/** What is in the open tool now has nothing to do with a saved design. */
+export const asNew = (state: LabState): LabState => ({ ...state, from: { ...state.from, [state.tool]: undefined } });
 
 // --- Share links ----------------------------------------------------------------------------
 

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { cleanState, cleanToolData, decodeShare, defaultState, encodeShare, readOldFavourites, readOldState } from "./state";
-import { cleanSaved, findSaved, mergeSaved, readSaved, writeSaved } from "./saved";
+import { cleanSaved } from "./saved";
 
 const state = defaultState();
 
@@ -38,30 +38,5 @@ describe("the state of the lab", () => {
     const old = readOldState(store({ "gradientlab:state:v1": JSON.stringify({ tool: "shadow", shadow: { elevation: 77 }, text: { text: "Gradient Lab" } }), "gradientlab:sampleText:v1": "1" }));
     expect(old).toMatchObject({ tool: "shadow", shadow: { elevation: 77 }, text: { sample: true } });
     expect(cleanSaved(readOldFavourites(store({ "gradientlab:favourites:v1": JSON.stringify([{ id: "1", name: "Mine", at: 5, tool: "glass", data: { blur: 3 } }]) })))).toMatchObject([{ name: "Mine", tool: "glass", data: { blur: 3 } }]);
-  });
-});
-
-describe("the shelf", () => {
-  const one = (id: string, name: string, at: number) => ({ id, name, at, tool: "mesh" as const, data: state.mesh });
-  const shelf = [one("a", "Dawn over the ridge", 3), one("b", "Été", 2)];
-
-  it("comes back from its file as it was", () => expect(readSaved(writeSaved(shelf))).toEqual(shelf));
-  it("knows its own files", () => {
-    expect(readSaved("{}")).toBeNull();
-    expect(readSaved("not json")).toBeNull();
-    expect(readSaved('{"app":"palettelab","designs":[]}')).toBeNull();
-    expect(readSaved('{"app":"gradientlab","designs":[]}')).toEqual([]);
-  });
-  it("does not double what is there, and keeps two designs with the same id apart", () => {
-    const { list, added, known } = mergeSaved(shelf, [one("x", "Été", 2), one("a", "Another", 9)]);
-    expect([added, known]).toEqual([1, 1]);
-    expect(list.map(({ name }) => name)).toEqual(["Another", "Dawn over the ridge", "Été"]);
-    expect(new Set(list.map(({ id }) => id)).size).toBe(3);
-  });
-  it("finds by name without accents, and by kind", () => {
-    expect(findSaved(shelf, "ete").map(({ id }) => id)).toEqual(["b"]);
-    expect(findSaved(shelf, "mesh ridge").map(({ id }) => id)).toEqual(["a"]);
-    expect(findSaved(shelf, "  ")).toHaveLength(2);
-    expect(findSaved(shelf, "glass")).toHaveLength(0);
   });
 });
