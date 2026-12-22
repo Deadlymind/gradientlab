@@ -1,10 +1,16 @@
-/** Reads what somebody has typed as a number. A comma counts as a decimal point. Null while it is not one yet. */
-export function readNumber(text: string): number | null {
-  const plain = text
+const THOUSANDS = /^[+-]?\d{1,3}(?:[.,'’\s]\d{3})+$/;
+
+/**
+ * Reads what somebody has typed as a number. A comma counts as a decimal point. Null while it is not one yet.
+ * In `large` fields, which take whole numbers beyond a thousand, "1,920" and "1.920" are not almost two.
+ */
+export function readNumber(text: string, large = false): number | null {
+  const bare = text
     .trim()
     .replace(/[−–]/g, "-")
-    .replace(",", ".")
     .replace(/\s*(%|px|deg|°|s)$/i, "");
+  if (large && THOUSANDS.test(bare)) return Number(bare.replace(/[^\d+-]/g, ""));
+  const plain = bare.replace(",", ".");
   return /^[+-]?(\d+\.?\d*|\.\d+)$/.test(plain) ? Number(plain) : null;
 }
 

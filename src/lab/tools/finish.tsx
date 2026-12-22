@@ -6,7 +6,7 @@ import { AA, levelOf, shownRatio, veilFor, worstContrast, WHOLE } from "@/engine
 import { MOTION_EASES, type MotionLoop, moves } from "@/engine/finish";
 import { withMovement } from "@/engine/motion";
 import { CHECK_LABEL, type TextCheck } from "@/engine/state";
-import { t } from "@/i18n";
+import { locale, t } from "@/i18n";
 import { Segmented } from "@/ui/Segmented";
 import { Choice, ColorField, Slider, Toggle } from "@/ui/fields";
 import { useStill } from "@/ui/use-alive";
@@ -21,7 +21,7 @@ const LOOPS: { value: MotionLoop; label: string }[] = [
 ];
 
 const STILL = "Start and end are the same, so nothing moves yet. Choose End and change an angle, a place or a colour.";
-const seconds = (value: number) => value.toLocaleString(undefined, { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+const seconds = (value: number) => value.toLocaleString(locale(), { minimumFractionDigits: 1, maximumFractionDigits: 1 });
 
 /** Runs, stops and scrubs the movement, and says which end is being edited. It is only there while there is movement. */
 export function Transport() {

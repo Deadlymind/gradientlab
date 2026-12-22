@@ -72,7 +72,7 @@ export function PicturePlate() {
   const offers: { item: ToolData; name: string; about: string }[] = work?.readings
     ? [
         { item: { tool: "gradient", data: work.readings.gradient.design }, name: "Use the gradient", about: t("{share}% like the picture", { share: Math.round(work.readings.gradient.match * 100) }) },
-        { item: { tool: "gradient", data: work.readings.gradient.design }, name: "Use the mesh", about: t("{share}% like the picture", { share: Math.round(work.readings.mesh.match * 100) }) },
+        { item: { tool: "mesh", data: work.readings.mesh.design }, name: "Use the mesh", about: t("{share}% like the picture", { share: Math.round(work.readings.mesh.match * 100) }) },
       ]
     : [];
   return (

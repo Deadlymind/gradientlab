@@ -24,13 +24,14 @@ type NumberProps = {
 export function NumberField({ value, min, max, step = 1, unit, label, id, disabled, className = "", onChange }: NumberProps) {
   const [typed, setTyped] = useState<string | null>(null);
   const shown = String(round(value, step >= 1 ? 1 : 2));
+  const read = (text: string) => readNumber(text, max >= 1000 && step >= 1);
   const type = (text: string) => {
     setTyped(text);
-    const next = readNumber(text);
+    const next = read(text);
     if (next !== null && next >= min && next <= max) onChange(next);
   };
   const leave = () => {
-    const next = typed === null ? null : readNumber(typed);
+    const next = typed === null ? null : read(typed);
     if (next !== null && (next < min || next > max)) onChange(clamp(next, min, max));
     setTyped(null);
   };

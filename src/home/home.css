@@ -62,7 +62,7 @@
   z-index: 2;
   display: grid;
   gap: 16px;
-  margin-top: -140px;
+  margin-top: 20px;
   padding: 20px var(--margin) 28px 28px;
   border-start-start-radius: var(--corner);
   background: var(--plate);

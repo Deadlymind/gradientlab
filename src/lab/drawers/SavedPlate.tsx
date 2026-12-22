@@ -37,7 +37,7 @@ function Entry({ item, onRemoved }: { item: Saved; onRemoved: () => void }) {
     if (name === null) return;
     const next = name.trim().slice(0, MAX_NAME);
     setName(null);
-    if (next !== item.name && !(await changeShelf((list) => list.map((one) => (one.id === item.id ? { ...one, name: one.name } : one))))) refused();
+    if (next !== item.name && !(await changeShelf((list) => list.map((one) => (one.id === item.id ? { ...one, name: next } : one))))) refused();
   };
   const remove = async () => {
     let at = 0;
@@ -117,7 +117,14 @@ export function SavedPlate() {
   const keep = async (event: FormEvent) => {
     event.preventDefault();
     const item = shelved({ tool, data: state[tool] } as ToolData, uid(), name.trim().slice(0, MAX_NAME));
-    if (!(await changeShelf((now) => [item, ...now].slice(0, MAX_SAVED)))) return refused();
+    let fits = true;
+    // Another tab may have filled the shelf in the meantime. The plate says so as soon as it knows.
+    const stored = await changeShelf((now) => {
+      fits = now.length < MAX_SAVED;
+      return fits ? [item, ...now] : now;
+    });
+    if (!stored) return refused();
+    if (!fits) return;
     choose((now) => ({ ...now, from: { ...now.from, [tool]: item.id } }));
     toast.success(t("Saved “{name}”", { name: titleOf(item) }), { id: "kept" });
     setName("");

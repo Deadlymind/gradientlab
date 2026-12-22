@@ -224,7 +224,7 @@ function write(moving: Moving, declarations: readonly string[], direct: readonly
     ...(properties.length ? [properties.map((one) => `@property ${one.name} { syntax: "${one.syntax}"; inherits: ${inherits}; initial-value: ${NOTHING[one.syntax]}; }`).join("\n")] : []),
     `${selector} {\n${[...properties.map((one) => `${one.name}: ${one.from};`), ...declarations, `animation: ${name} ${round(motion.seconds, 2)}s ${motion.ease} ${loop};`].map((line) => `  ${line}`).join("\n")}\n}`,
     `@keyframes ${name} {\n  to {\n${[...direct, ...properties.map((one) => [one.name, one.to] as const)].map(([key, value]) => `    ${key}: ${value};`).join("\n")}\n  }\n}`,
-    ...(!always ? [] : [`@media (prefers-reduced-motion: reduce) {\n  ${selector} {\n    animation: none;\n  }\n}`]),
+    ...(always ? [] : [`@media (prefers-reduced-motion: reduce) {\n  ${selector} {\n    animation: none;\n  }\n}`]),
   ];
   return blocks.join("\n\n");
 }

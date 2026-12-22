@@ -30,7 +30,7 @@ const publish = (next: Shelf) => {
 /** What is stored, together with the favourites of the lab before this one. */
 async function stored(): Promise<Saved[]> {
   const list = cleanSaved(await readKey<unknown>(KEY));
-  const old = cleanSaved(readOldFavourites(localStorage)).slice(0, 0);
+  const old = cleanSaved(readOldFavourites(localStorage));
   if (!old.length) return list;
   const merged = mergeSaved(list, old).list;
   await writeKey(KEY, merged);

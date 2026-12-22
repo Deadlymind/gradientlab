@@ -170,7 +170,7 @@ function glassOutput(state: LabState): Output {
       `background-color: ${p.tint};`,
       p.noise && `background-image: ${p.noise};`,
       `-webkit-backdrop-filter: ${p.filter};`,
-      `backdrop-filter: saturate(1) ${p.filter};`,
+      `backdrop-filter: ${p.filter};`,
       g.borderWidth > 0 && `border: ${p.border};`,
       `border-radius: ${p.radius};`,
       g.shadow && `box-shadow: ${p.shadow};`,

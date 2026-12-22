@@ -33,6 +33,41 @@ const drag = async (page: Page, part: Locator, dx: number, dy: number) => {
   await page.mouse.move(x + dx, y + dy, { steps: 4 });
   await page.mouse.up();
 };
+/** Two presses as people do them, with time for the page to change in between. */
+const pressTwice = async (page: Page, part: Locator) => {
+  // Waits until nothing lies over it any more, for example a message.
+  await part.click({ trial: true });
+  const box = await part.boundingBox();
+  if (!box) throw new Error("Nothing to press");
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  for (const clickCount of [1, 2]) {
+    await page.mouse.down({ clickCount });
+    await page.mouse.up({ clickCount });
+    await page.waitForTimeout(200);
+  }
+};
+/** The copied code, given to an element of its own, comes out exactly as the stage shows it. */
+const paintsTheSame = async (page: Page, properties: string[]) => {
+  const shown = await light(page).evaluate((part, names) => names.map((name) => `${name}: ${getComputedStyle(part).getPropertyValue(name)}`), properties);
+  const format = page.getByRole("combobox", { name: "Code format" });
+  for (const [value, button] of [["vars", "Copy variables"], ["css", "Copy CSS"]] as const) {
+    await format.selectOption(value);
+    const painted = await page.evaluate(
+      ([css, names]) => {
+        const [style, probe] = [document.createElement("style"), document.createElement("div")];
+        style.textContent = css;
+        probe.className = /\.([\w-]+) \{/.exec(css)?.[1] ?? "";
+        document.body.append(style, probe);
+        const found = names.map((name) => `${name}: ${getComputedStyle(probe).getPropertyValue(name)}`);
+        style.remove();
+        probe.remove();
+        return found;
+      },
+      [await copied(page, button), properties] as const,
+    );
+    expect(painted, value).toEqual(shown);
+  }
+};
 /** Opens a downloaded picture and reads some of its pixels, given in shares of its size. */
 const pixels = async (page: Page, download: Download, places: [number, number][]) => {
   const bytes = await readFile(await download.path());
@@ -253,25 +288,29 @@ test("photos that were turned, that are very large, and that are none", async ({
   expect(await copied(page)).toBe(before);
 });
 
-test("without a connection the lab still reads a picture, draws a PNG and opens every tool", async ({ page, context }) => {
-  await open(page);
-  await page.waitForFunction(() => document.documentElement.dataset.offline === "ready", undefined, { timeout: 50_000 });
-  await context.setOffline(true);
-  const problems = watch(page);
-  await page.reload();
-  await settle(page);
-  await page.locator('input[type="file"]').setInputFiles(redToBlue);
-  await page.getByRole("button", { name: /Use the gradient/ }).click();
-  await page.keyboard.press("Escape");
-  await page.getByRole("button", { name: "Image", exact: true }).click();
-  const [download] = await Promise.all([page.waitForEvent("download"), page.getByRole("button", { name: "Download PNG" }).click()]);
-  expect(download.suggestedFilename()).toMatch(/\.png$/);
-  await page.keyboard.press("Escape");
-  for (const name of TOOLS) {
-    await tool(page, name);
-    await copied(page);
-  }
-  expect(problems.filter((problem) => problem.startsWith("error:"))).toEqual([]);
+test.describe("without a connection", () => {
+  test.use({ serviceWorkers: "allow" });
+  test("the lab still reads a picture, draws a PNG and opens every tool", async ({ page, context }) => {
+    test.setTimeout(90_000);
+    await open(page);
+    await page.waitForFunction(() => document.documentElement.dataset.offline === "ready", undefined, { timeout: 50_000 });
+    await context.setOffline(true);
+    const problems = watch(page);
+    await page.reload();
+    await settle(page);
+    await page.locator('input[type="file"]').setInputFiles(redToBlue);
+    await page.getByRole("button", { name: /Use the gradient/ }).click();
+    await page.keyboard.press("Escape");
+    await page.getByRole("button", { name: "Image", exact: true }).click();
+    const [download] = await Promise.all([page.waitForEvent("download"), page.getByRole("button", { name: "Download PNG" }).click()]);
+    expect(download.suggestedFilename()).toMatch(/\.png$/);
+    await page.keyboard.press("Escape");
+    for (const name of TOOLS) {
+      await tool(page, name);
+      await copied(page);
+    }
+    expect(problems.filter((problem) => problem.startsWith("error:"))).toEqual([]);
+  });
 });
 
 test("a PNG and an SVG in the size that was asked for", async ({ page }) => {
@@ -489,7 +528,19 @@ test("a link carries the design past the server, and old links still open", asyn
   await page.getByRole("button", { name: "Link", exact: true }).click();
   await expect.poll(() => clipboard(page)).toContain("/lab/#d=");
   const link = await clipboard(page);
+  /** Leaves another design in this browser, so that only the link can bring the first one back. */
+  const keepAnother = async () => {
+    const tab = await context.newPage();
+    await open(tab, "/lab/?preset=Dusk");
+    await expect.poll(() => paintOf(light(tab))).not.toContain("rgb(255, 236, 210)");
+    await tab.waitForTimeout(1200);
+    await tab.goto("/lab/");
+    await settle(tab);
+    expect(await paintOf(light(tab))).not.toContain("rgb(255, 236, 210)");
+    await tab.close();
+  };
 
+  await keepAnother();
   const other = await context.newPage();
   const asked: string[] = [];
   other.on("request", (request) => asked.push(request.url()));
@@ -499,6 +550,8 @@ test("a link carries the design past the server, and old links still open", asyn
   expect(asked.filter((address) => address.includes("d="))).toEqual([]);
   await expect(other).toHaveURL(/\/lab\/$/);
 
+  await other.close();
+  await keepAnother();
   const old = await context.newPage();
   await old.goto(`/lab/?d=${link.split("#d=")[1]}`);
   await settle(old);
@@ -546,41 +599,53 @@ test("every other tool writes what it shows", async ({ page }) => {
   expect(shadow).toMatch(/^\.shadow \{\n {2}box-shadow:/);
   expect(await page.locator(".shadow-box").evaluate((box) => getComputedStyle(box).boxShadow)).toContain("60px");
   expect(shadow).toContain("60px");
+  await paintsTheSame(page, ["box-shadow"]);
 
   await tool(page, "Text");
   await page.getByRole("textbox", { name: "Sample text" }).fill("Hello");
   await expect(page.locator(".text-sample")).toHaveText("Hello");
   await page.getByRole("button", { name: "Neon" }).click();
   expect(await copied(page)).toContain("text-shadow:");
+  await paintsTheSame(page, ["color", "text-shadow"]);
 
   await tool(page, "Glass");
   await page.locator(".bar").getByRole("spinbutton", { name: "Backdrop blur" }).fill("30");
   expect(await copied(page)).toContain("backdrop-filter: blur(30px)");
   expect(await page.locator(".glass-card").evaluate((card) => getComputedStyle(card).backdropFilter)).toContain("blur(30px)");
+  await paintsTheSame(page, ["background-color", "background-image", "backdrop-filter", "border-top-width", "border-top-color", "border-top-left-radius", "box-shadow"]);
 
   await tool(page, "Shape");
   await drag(page, page.getByRole("slider", { name: "Top edge handle" }).first(), 40, 0);
   expect(await copied(page)).toMatch(/border-radius: \d+% \d+% \d+% \d+% \/ /);
+  await paintsTheSame(page, ["border-top-left-radius", "border-top-right-radius", "border-bottom-right-radius", "border-bottom-left-radius"]);
   await page.getByRole("radio", { name: "Clip-path" }).check();
   await page.getByRole("button", { name: "Star" }).click();
   await expect(page.locator(".shape-box .lamp")).toHaveCount(10);
   expect(await copied(page)).toContain("clip-path: polygon(50% 0%, 61% 35%");
+  await paintsTheSame(page, ["clip-path"]);
+
+  await tool(page, "Gradient");
+  await page.getByRole("button", { name: "Random", exact: true }).click();
+  await paintsTheSame(page, ["background-image"]);
+  await tool(page, "Mesh");
+  await page.getByRole("button", { name: "Random", exact: true }).click();
+  await paintsTheSame(page, ["background-image", "background-color"]);
 });
 
 test("the light of the home page moves with the arrow keys, and goes to the lab", async ({ page }) => {
   await page.goto("/");
   await settle(page);
   const code = page.locator(".hero .code");
-  const before = await code.innerText();
+  const placeIn = async () => /at ([\d.]+)% ([\d.]+)%/.exec(await code.innerText())?.slice(1) ?? [];
+  const before = await placeIn();
   await page.locator(".hero .lamp").first().focus();
   await page.keyboard.press("Shift+ArrowRight");
   await page.keyboard.press("ArrowUp");
-  const after = await code.innerText();
-  expect(after).not.toBe(before);
-  const place = /at (\d+)% (\d+)%/.exec(after);
+  const place = await placeIn();
+  expect([Number(place[0]) - Number(before[0]), Number(place[1]) - Number(before[1])].map(Math.round)).toEqual([10, -1]);
   await page.getByRole("link", { name: "Open this in the lab" }).click();
   await expect(page).toHaveURL(/\/lab\/$/);
-  await expect.poll(() => paintOf(light(page))).toContain(`${place?.[1]}% ${place?.[2]}%`);
+  await expect.poll(() => paintOf(light(page))).toContain(`${place[0]}% ${place[1]}%`);
 });
 
 test("a tab that was only left open does not take the work of another one back", async ({ page, context }) => {
@@ -604,17 +669,24 @@ test("a double click does things once", async ({ page }) => {
   await open(page);
   await page.getByRole("button", { name: "Save", exact: true }).click();
   await page.getByRole("textbox", { name: "Name for this design" }).fill("Once");
-  await page.locator(".plate").getByRole("button", { name: "Save", exact: true }).dblclick();
+  const save = page.locator(".plate").getByRole("button", { name: "Save", exact: true });
+  await pressTwice(page, save);
   await expect(page.getByText("This is “Once”, as it was saved.")).toBeVisible();
-  await page.waitForTimeout(300);
   await expect(page.locator(".shelf li")).toHaveCount(1);
+  // When a design goes, the next one moves up below the pointer. It stays.
+  await page.getByRole("textbox", { name: "Name for this design" }).fill("Twice");
+  await save.click();
+  await expect(page.locator(".shelf li")).toHaveCount(2);
+  await pressTwice(page, page.getByRole("button", { name: "Delete Twice" }));
+  await expect(page.locator(".shelf li")).toHaveCount(1);
+  await expect(page.locator(".shelf")).toContainText("Once");
 
   let downloads = 0;
   page.on("download", () => downloads++);
   await page.getByRole("button", { name: "Image", exact: true }).click();
   await page.getByRole("spinbutton", { name: "Width in pixels" }).fill("64");
   await page.getByRole("spinbutton", { name: "Height in pixels" }).fill("64");
-  await page.getByRole("button", { name: "Download PNG" }).dblclick();
+  await pressTwice(page, page.getByRole("button", { name: "Download PNG" }));
   await page.waitForTimeout(1500);
   expect(downloads).toBe(1);
 });
@@ -660,6 +732,15 @@ test("fields take what is typed key by key, and a stopped button says why", asyn
   await remove.click({ force: true });
   await expect(page.locator(".k-toasts")).toContainText("A gradient needs at least two stops.");
   await expect(page.locator(".ruler .stop")).toHaveCount(2);
+
+  // A mark for the thousands is no decimal point.
+  await page.getByRole("button", { name: "Image", exact: true }).click();
+  const width = page.getByRole("spinbutton", { name: "Width in pixels" });
+  await width.click();
+  await width.press("Control+a");
+  await width.pressSequentially("2,560");
+  await width.press("Tab");
+  await expect(width).toHaveValue("2560");
 });
 
 /** Words that a line break cuts in two. Chinese, Japanese and Korean may break anywhere. */
@@ -732,6 +813,22 @@ const lampsOnWords = (page: Page) =>
     if (plate) words.push(plate);
     return [...document.querySelectorAll(".hero .lamp")].flatMap((lamp, i) => (words.some((line) => meet(lamp.getBoundingClientRect(), line)) ? [`lamp ${i + 1} stands on something`] : [])).concat(under);
   });
+
+test("the checks for words and handles notice a fault that is put in", async ({ page }) => {
+  await open(page, "/");
+  expect(await lampsOnWords(page)).toEqual([]);
+  const plate = await page.addStyleTag({ content: ".hero-plate { translate: 0 -240px }" });
+  expect(await lampsOnWords(page)).toContain("text 2 lies under the plate");
+  await plate.evaluate((style) => style.parentNode?.removeChild(style));
+  await page.addStyleTag({ content: ".hero .lamp { left: 20% !important; top: 25% !important }" });
+  expect(await lampsOnWords(page)).toContain("lamp 1 stands on something");
+
+  await open(page, "/lab/?tool=mesh");
+  expect([...(await covered(page, ".stage .lamp")), ...(await brokenWords(page, ".tools, .corner"))]).toEqual([]);
+  await page.addStyleTag({ content: ".stage::after { content: ''; position: absolute; inset: 0; z-index: 99 } .tools .door { width: 30px; flex: none; overflow-wrap: anywhere !important }" });
+  expect((await covered(page, ".stage .lamp")).length).toBeGreaterThan(3);
+  expect(await brokenWords(page, ".tools, .corner")).toContain("“Presets” is broken");
+});
 
 test("in no language stands a lamp on a word, or breaks the name of a tool", async ({ page }) => {
   test.setTimeout(240_000);
