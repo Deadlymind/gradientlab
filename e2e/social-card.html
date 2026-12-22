@@ -1,0 +1,27 @@
+<style>
+  /* The light of the home page, and the frame that lies against its edges. */
+  .card { position: absolute; inset: 0; overflow: hidden; color: #1b1430; font-family: "Loadout Script", var(--font-red-display), var(--font-onest), sans-serif; }
+  .card.dawn { --lamp-1-x: 46%; --lamp-1-y: 88%; --lamp-2-x: 4%; --lamp-2-y: 96%; --lamp-3-x: 80%; --lamp-3-y: 62%; --lamp-4-x: 97%; --lamp-4-y: 6%; }
+  /* From right to left the light changes sides together with the words. */
+  [dir="rtl"] .card.dawn { --lamp-1-x: 54%; --lamp-2-x: 96%; --lamp-3-x: 20%; --lamp-4-x: 3%; }
+  .card h2 { position: absolute; inset: 96px 52px 36px; display: grid; align-content: safe center; margin: 0; font: 900 142px/0.9 "Loadout Script", var(--font-red-display), sans-serif; letter-spacing: -0.055em; text-align: start; text-wrap: balance; hyphens: manual; overflow-wrap: normal; }
+  .card h2 span { padding-block-end: 0.12em; }
+  .card p { position: absolute; inset-block-start: 0; inset-inline-start: 0; display: flex; align-items: center; gap: 16px; height: 92px; margin: 0; padding-inline: 52px 34px; border-end-end-radius: 40px; background: #ffffff; font-weight: 800; font-size: 38px; line-height: 1; letter-spacing: -0.035em; }
+  .card img { width: 50px; height: 50px; }
+  .card i { position: absolute; width: 62px; height: 62px; border: 5px solid #ffffff; border-radius: 50%; outline: 3px solid #1b1430; }
+  /* The longest word of a language decides the size. */
+  html:is([lang="de"], [lang="nl"], [lang="id"], [lang="tr"]) .card h2 { font-size: 118px; line-height: 0.94; }
+  html[lang="tr"] .card h2 { line-height: 1.02; }
+  html:is([lang="ru"], [lang="uk"], [lang="vi"]) .card h2 { font-family: var(--font-onest), sans-serif; font-weight: 800; font-size: 112px; line-height: 0.98; letter-spacing: -0.05em; }
+  html[lang="vi"] .card h2 { line-height: 1.16; }
+  html:is([lang="ar"], [lang="ur"], [lang="hi"], [lang="bn"]) .card h2 { font-size: 104px; line-height: 1.32; letter-spacing: 0; }
+  html:is([lang="ja"], [lang="zh"], [lang="ko"]) .card h2 { font-size: 112px; line-height: 1.14; letter-spacing: -0.02em; }
+  html[lang="ko"] .card h2 { word-break: keep-all; }
+  html[lang="ja"] .card h2 { font-size: 100px; word-break: auto-phrase; }
+</style>
+<div class="card dawn">
+  <h2 data-fit><span>{{text}}</span></h2>
+  <i style="inset-inline-end: 56px; top: 34px; background: #7fc8ff"></i>
+  <i style="inset-inline-end: 210px; bottom: 40px; background: #d18cff"></i>
+  <p><img src="/icon.svg" alt="">{{name}}</p>
+</div>

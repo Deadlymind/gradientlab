@@ -8,7 +8,7 @@ import { locale, plural, t } from "@/i18n";
 import { save, toast } from "@/kit";
 import { useLocale } from "@/use-locale";
 import { useLab } from "../context";
-import { changeShelf, useShelf } from "../shelf";
+import { changeShelf, shelved, useShelf } from "../shelf";
 import { Thumb } from "../Thumb";
 import { Plate } from "./Plate";
 
@@ -115,7 +115,7 @@ export function SavedPlate() {
 
   const keep = async (event: FormEvent) => {
     event.preventDefault();
-    const item = { tool, data: state[tool], id: uid(), name: name.trim().slice(0, MAX_NAME), at: Date.now() } as Saved;
+    const item = shelved({ tool, data: state[tool] } as ToolData, uid(), name.trim().slice(0, MAX_NAME));
     if (!(await changeShelf((now) => [item, ...now].slice(0, MAX_SAVED)))) return refused();
     choose((now) => ({ ...now, from: { ...now.from, [tool]: item.id } }));
     toast.success(t("Saved “{name}”", { name: titleOf(item) }), { id: "kept" });
@@ -128,7 +128,7 @@ export function SavedPlate() {
   const older = source && !sameWork(source, { tool, data: state[tool] } as ToolData) ? source : undefined;
   const update = async () => {
     if (!older) return;
-    const next = { ...older, data: state[tool], at: Date.now() } as Saved;
+    const next = shelved({ tool, data: state[tool] } as ToolData, older.id, older.name);
     const put = (item: Saved) => changeShelf((now) => now.map((one) => (one.id === item.id ? item : one)));
     if (!(await put(next))) return refused();
     toast.success(t("Updated “{name}”", { name: titleOf(next) }), { id: "kept", action: { label: "Undo", onClick: () => void put(older) } });

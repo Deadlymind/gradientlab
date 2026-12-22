@@ -132,14 +132,15 @@ h3 {
   overflow-wrap: break-word;
 }
 h1 {
-  font-size: clamp(52px, min(12.4vw, 21svh), 240px);
-  line-height: 0.88;
-  letter-spacing: -0.055em;
+  font-size: clamp(50px, min(12vw, 20.4svh), 232px);
+  /* As tight as it gets without one line touching the next. */
+  line-height: 0.97;
+  letter-spacing: -0.04em;
 }
 h2 {
   font-size: clamp(38px, 6vw, 92px);
-  line-height: 0.94;
-  letter-spacing: -0.045em;
+  line-height: 0.98;
+  letter-spacing: -0.035em;
 }
 h3 {
   font-size: 22px;

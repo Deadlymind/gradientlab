@@ -20,16 +20,19 @@ export const PLACES: Record<Room, readonly Place[]> = {
   wide: [
     { x: 42, y: 70 },
     { x: 7, y: 86 },
-    { x: 75, y: 51 },
+    { x: 88, y: 46 },
     { x: 94, y: 17 },
   ],
   narrow: [
-    { x: 37, y: 55 },
+    { x: 37, y: 57 },
     { x: 12, y: 61 },
     { x: 63, y: 61 },
-    { x: 88, y: 54 },
+    { x: 88, y: 55 },
   ],
 };
+const mirror = (places: readonly Place[]): readonly Place[] => places.map(({ x, y }) => ({ x: 100 - x, y }));
+/** The same for languages that run from right to left, where the words and the plate change sides. */
+export const PLACES_RTL: Record<Room, readonly Place[]> = { wide: mirror(PLACES.wide), narrow: mirror(PLACES.narrow) };
 /** Up to this width the plate with the code lies below the lamps instead of beside them. */
 export const NARROW = "(max-width: 860px)";
 
@@ -49,10 +52,11 @@ export function driftedPlaces(places: readonly Place[]): Place[] {
 }
 
 const colours = (hour: Hour) => [`--ground:${SCENES[hour].base}`, `--on-light:${SCENES[hour].text}`, ...SCENES[hour].lamps.map((color, i) => `--lamp-${i + 1}:${color}`)].join(";");
-const places = (room: Room) => PLACES[room].map(({ x, y }, i) => `--lamp-${i + 1}-x:${x}%;--lamp-${i + 1}-y:${y}%`).join(";");
+const places = (all: readonly Place[]) => all.map(({ x, y }, i) => `--lamp-${i + 1}-x:${x}%;--lamp-${i + 1}-y:${y}%`).join(";");
 
 /** The scene as CSS, so that it shows before any script runs, in the right hour and for the right screen. */
 export const SCENE_CSS = `${REACH.map((_, i) => `@property --lamp-${i + 1}-size{syntax:"<percentage>";inherits:true;initial-value:0%}`).join("")}
-.dawn{${colours("light")};${places("wide")};${REACH.map((size, i) => `--lamp-${i + 1}-size:${size}%`).join(";")};color:var(--on-light);background-color:var(--ground);background-image:${REACH.map((_, i) => `radial-gradient(at var(--lamp-${i + 1}-x) var(--lamp-${i + 1}-y),var(--lamp-${i + 1}) 0%,transparent var(--lamp-${i + 1}-size))`).join(",")}}
+.dawn{${colours("light")};${places(PLACES.wide)};${REACH.map((size, i) => `--lamp-${i + 1}-size:${size}%`).join(";")};color:var(--on-light);background-color:var(--ground);background-image:${REACH.map((_, i) => `radial-gradient(at var(--lamp-${i + 1}-x) var(--lamp-${i + 1}-y),var(--lamp-${i + 1}) 0%,transparent var(--lamp-${i + 1}-size))`).join(",")}}
 .dark .dawn{${colours("dark")}}
-@media ${NARROW}{.dawn{${places("narrow")}}}`;
+[dir="rtl"] .dawn{${places(PLACES_RTL.wide)}}
+@media ${NARROW}{.dawn{${places(PLACES.narrow)}}[dir="rtl"] .dawn{${places(PLACES_RTL.narrow)}}}`;

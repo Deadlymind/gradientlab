@@ -258,9 +258,9 @@ export function ShapeBar() {
           const points = preset.points();
           return (
             <li key={preset.name}>
-              <button type="button" className="style" onClick={() => setClip({ points })}>
+              <button type="button" className="style" title={preset.name} onClick={() => setClip({ points })}>
                 <span aria-hidden="true" className="outline" style={{ clipPath: clipCss({ ...clip, points }) }} />
-                {preset.name}
+                <span className="style-name">{preset.name}</span>
               </button>
             </li>
           );

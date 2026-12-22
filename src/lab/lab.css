@@ -178,6 +178,9 @@
   color: var(--muted);
   font-size: 15px;
 }
+.scene:has(.stage-note) {
+  border-bottom-left-radius: 0;
+}
 .glass-card {
   position: absolute;
   display: grid;
@@ -1105,21 +1108,37 @@
   gap: 12px 28px;
 }
 .outlines {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px 6px;
+  display: grid;
+  /* Two even lines. Every column is as wide as its longer name. */
+  grid-template-columns: repeat(7, auto);
+  justify-content: space-between;
+  gap: 4px;
 }
 .outlines .style {
-  width: 82px;
-  padding: 6px 2px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 56px;
+  padding: 6px 8px;
   border-radius: 12px;
+  text-align: start;
+}
+.outlines .style-name {
+  display: block;
+  width: auto;
+  height: auto;
+  border-radius: 0;
+  outline: 0;
+  font: inherit;
 }
 .outlines .style:hover {
   background: var(--field);
 }
 .outlines .outline {
-  width: 40px;
-  height: 40px;
+  flex: none;
+  width: 34px;
+  height: 34px;
   border-radius: 0;
   background: var(--ink);
   outline: 0;
@@ -1155,12 +1174,20 @@
   text-align: end;
 }
 @container (max-width: 1000px) {
-  .bar .ops .op span {
+  .bar .ops .op span,
+  .outlines .style-name {
     position: absolute;
     width: 1px;
     height: 1px;
     overflow: hidden;
     clip-path: inset(50%);
+  }
+  .outlines {
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+  }
+  .outlines .style {
+    justify-content: center;
+    padding: 0;
   }
   .bar .op {
     justify-content: center;
@@ -1364,13 +1391,15 @@
   display: grid;
   place-items: center;
   min-height: 120px;
-  overflow: hidden;
+  padding: 12px;
   border-radius: 16px;
+  background: var(--field);
 }
 .photo img {
   width: auto;
   height: auto;
   max-height: 210px;
+  border-radius: 8px;
 }
 .btn-long {
   justify-content: flex-start;
@@ -1544,7 +1573,8 @@
     display: flex;
     flex-direction: column;
     height: auto;
-    min-height: 0;
+    /* As tall as the screen at least, so that the way out stays at its bottom edge. */
+    min-height: 100svh;
     padding-top: 64px;
   }
   .lab .stage {
@@ -1700,6 +1730,7 @@
     position: sticky;
     z-index: 5;
     bottom: 0;
+    margin-top: auto;
     gap: 6px;
     padding: 6px 16px calc(10px + env(safe-area-inset-bottom));
     border-top: 1px solid var(--line);
@@ -1747,6 +1778,17 @@
   }
 }
 @media (min-width: 640px) and (max-width: 960px) {
+  /* The operations have a line of their own here, with room for their names. */
+  .ruler-fields .ops .op {
+    width: auto;
+    padding-inline: 10px;
+  }
+  .ruler-fields .ops .op span:not(.sr) {
+    position: static;
+    width: auto;
+    height: auto;
+    clip-path: none;
+  }
   .panel {
     columns: 2;
     column-gap: 36px;

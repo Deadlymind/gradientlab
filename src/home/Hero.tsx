@@ -8,9 +8,9 @@ import { meshLayers } from "@/engine/designs";
 import { meshMotionCss, writeMesh } from "@/engine/motion";
 import { getOutput } from "@/engine/output";
 import { defaultState, encodeShare } from "@/engine/state";
-import { t } from "@/i18n";
+import { rtl, t } from "@/i18n";
 import { copy } from "@/kit";
-import { type Hour, NARROW, PLACES, type Place, SCENES, driftedPlaces, sceneMesh } from "@/light/scene";
+import { type Hour, NARROW, PLACES, PLACES_RTL, type Place, SCENES, driftedPlaces, sceneMesh } from "@/light/scene";
 import { Code } from "@/ui/Code";
 import { Lamp } from "@/ui/Lamp";
 import { Segmented } from "@/ui/Segmented";
@@ -34,7 +34,7 @@ export function Hero() {
   const [held, setHeld] = useState<number | null>(null);
   /** The lamps come on once, when the page opens, and not again after a movement. */
   const [touched, setTouched] = useState(false);
-  const places = moved ?? PLACES[narrow ? "narrow" : "wide"];
+  const places = moved ?? (alive && rtl() ? PLACES_RTL : PLACES)[narrow ? "narrow" : "wide"];
 
   const design = useMemo(() => {
     const mesh = sceneMesh(hour, places);
@@ -70,7 +70,7 @@ export function Hero() {
 
   const own = moved && !moving ? Object.fromEntries(places.flatMap(({ x, y }, i) => [[`--lamp-${i + 1}-x`, `${x}%`], [`--lamp-${i + 1}-y`, `${y}%`]])) : {};
   return (
-    <section ref={stage} className="hero dawn" data-touched={touched || undefined} style={{ ...own, ...(alive ? { "--on-light": best.color } : {}) } as CSSProperties}>
+    <section ref={stage} className="hero dawn" data-touched={touched || undefined} data-moving={moving || undefined} style={{ ...own, ...(alive ? { "--on-light": best.color } : {}) } as CSSProperties}>
       {moving ? <style>{meshMotionCss(design, { selector: ".hero.dawn", inherits: true }) ?? ""}</style> : null}
       <div ref={words} className="hero-words">
         <h1>

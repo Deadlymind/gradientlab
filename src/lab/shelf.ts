@@ -2,7 +2,7 @@
 // The saved designs of this browser. They live in the kit's store on this device, and every tab shows the same.
 import { useSyncExternalStore } from "react";
 import { type Saved, cleanSaved, mergeSaved } from "@/engine/saved";
-import { forgetOldFavourites, readOldFavourites } from "@/engine/state";
+import { type ToolData, forgetOldFavourites, readOldFavourites } from "@/engine/state";
 import { readKey, removeKeys, writeKey } from "@/kit";
 
 const KEY = "saved-designs";
@@ -14,6 +14,9 @@ type Shelf = {
   /** This browser does not store anything, for example in a private window. */
   refused: boolean;
 };
+/** A design as it goes on the shelf now. */
+export const shelved = (item: ToolData, id: string, name: string): Saved => ({ ...item, id, name, at: Date.now() });
+
 let shelf: Shelf = { list: [], ready: false, refused: false };
 const EMPTY = shelf;
 const listeners = new Set<() => void>();

@@ -252,9 +252,16 @@ test("nothing gets lost: closed right after the first change, and after everythi
 test("a lamp in the corner below the name can be taken again", async ({ page }) => {
   await open(page, "/lab/?tool=mesh");
   const lamp = page.locator(".stage .lamp").first();
-  const before = await lamp.boundingBox();
-  await drag(page, lamp, -(before?.x ?? 0) + 10, -(before?.y ?? 0) + 6);
-  await expect(lamp).toHaveAttribute("aria-valuetext", /^[0-4]% from the left, [0-5]% from the top$/);
+  const middle = async (part: Locator) => {
+    const box = await part.boundingBox();
+    if (!box) throw new Error("Nothing to see");
+    return { ...box, cx: box.x + box.width / 2, cy: box.y + box.height / 2 };
+  };
+  const name = await middle(page.locator(".top-start"));
+  const start = await middle(lamp);
+  await drag(page, lamp, name.x + 60 - start.cx, name.cy - start.cy);
+  const now = await middle(lamp);
+  expect(now.cx > name.x && now.cx < name.x + name.width && now.cy > name.y && now.cy < name.y + name.height, "the lamp stands behind the name").toBe(true);
   await drag(page, lamp, 300, 240);
   await expect(lamp).toHaveAttribute("aria-valuetext", /^[23]\d% from the left, [34]\d% from the top$/);
 });
@@ -468,6 +475,41 @@ test("the light of the home page moves with the arrow keys, and goes to the lab"
   await expect.poll(() => paintOf(light(page))).toContain(`${place?.[1]}% ${place?.[2]}%`);
 });
 
+// German has the longest words, and Arabic turns everything around.
+for (const lang of ["de", "ar"] as const) {
+  test(`the light and the lab in ${lang}`, async ({ page }) => {
+    test.setTimeout(90_000);
+    const found: string[] = [];
+    for (const size of ["desktop", "phone"] as const) {
+      await page.setViewportSize(sizes[size]);
+      for (const [name, address] of [["home", "/"], ["gradient", "/lab/"], ["mesh", "/lab/?tool=mesh"], ["shape", "/lab/?tool=shape"]] as const) {
+        await page.goto(`${address}${address.includes("?") ? "&" : "?"}lang=${lang}`);
+        await page.waitForFunction((wanted) => document.documentElement.lang === wanted, lang);
+        await settle(page);
+        if (name === "home") {
+          // No lamp stands on the words or on the plate with the code.
+          found.push(
+            ...(await page.evaluate(() => {
+              const words = [...document.querySelectorAll(".hero h1 span, .hero-words p, .hero-plate")].map((part) => {
+                const range = document.createRange();
+                range.selectNodeContents(part);
+                return part.matches(".hero-plate") ? part.getBoundingClientRect() : range.getBoundingClientRect();
+              });
+              return [...document.querySelectorAll(".hero .lamp")].flatMap((lamp, i) => {
+                const a = lamp.getBoundingClientRect();
+                return words.some((b) => b.width > 0 && a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top) ? [`lamp ${i + 1} stands on something`] : [];
+              });
+            })).map((problem) => `${size} home: ${problem}`),
+          );
+        }
+        found.push(...(await overflow(page)).map((problem) => `${size} ${name}: ${problem}`));
+        await shoot(page, `${lang}-${name}-${size}`);
+      }
+    }
+    expect(found).toEqual([]);
+  });
+}
+
 test("saved work can be cleared, and comes back when that was a mistake", async ({ page }) => {
   await open(page);
   await page.keyboard.press("Control+s");
@@ -497,7 +539,15 @@ for (const size of ["desktop", "phone"] as const) {
     const found: string[] = [];
     const look = async (name: string) => {
       await page.waitForTimeout(150);
-      found.push(...(await accessible(page)).map((problem) => `${name}: ${problem}`), ...(await overflow(page)).map((problem) => `${name}: ${problem}`));
+      if (size === "phone") {
+        // Two parts stay in place while the rest goes past them, so at every moment something is half below their
+        // edge. How large everything is can only be judged with both of them in line.
+        await page.evaluate(() => window.scrollTo(0, 0));
+        const inLine = await page.addStyleTag({ content: ".lab .stage, .lab .corner { position: relative !important; top: auto !important; bottom: auto !important; }" });
+        found.push(...(await accessible(page)).map((problem) => `${name}: ${problem}`));
+        await inLine.evaluate((style) => (style as Element).remove());
+      } else found.push(...(await accessible(page)).map((problem) => `${name}: ${problem}`));
+      found.push(...(await overflow(page)).map((problem) => `${name}: ${problem}`), ...(await overflow(page)).map((problem) => `${name}: ${problem}`));
       await shoot(page, `lab-${name}-${size}`);
       if (size === "phone") await shoot(page, `lab-${name}-${size}-whole`, true);
     };

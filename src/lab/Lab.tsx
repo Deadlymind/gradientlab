@@ -9,7 +9,7 @@ import { surprise } from "@/engine/random";
 import { mergeSaved, readSaved } from "@/engine/saved";
 import { type LabState, TOOLS, TOOL_LABELS, type ToolData, type ToolId, applyToolData, asNew, cleanState, defaultState, forgetOldState, readOldState } from "@/engine/state";
 import { plural, t } from "@/i18n";
-import { copy, isWriting, removeKey, toast, useCommands, useDraft, useHistory, useIntake } from "@/kit";
+import { copy, isWriting, toast, useCommands, useDraft, useHistory, useIntake } from "@/kit";
 import { StrokeProvider } from "@/ui/stroke";
 import { useLocale } from "@/use-locale";
 import { linkTo, readAddress } from "./address";
@@ -22,6 +22,7 @@ import { PastePlate } from "./drawers/PastePlate";
 import { PicturePlate } from "./drawers/PicturePlate";
 import { PresetsPlate } from "./drawers/PresetsPlate";
 import { SavedPlate } from "./drawers/SavedPlate";
+import { leaveNote, takeNote } from "./leaving";
 import { LightStage } from "./Light";
 import { readCss } from "./paste";
 import { changeShelf } from "./shelf";
@@ -129,19 +130,39 @@ export function Lab() {
 
   // --- What is kept, and what a link asks for ------------------------------------------------
   const untouched = state === first && !history.canUndo && !history.canRedo && format === "css";
-  const draft = useDraft<LabState & { format: Format }>("lab", untouched ? null : { ...state, format }, (stored) => {
+  const restore = (stored: unknown) => {
     reset(cleanState(stored));
-    setFormat(FORMATS.find((one) => one === stored.format) ?? "css");
-  });
-  const { ready, savedAt } = draft;
+    setFormat(FORMATS.find((one) => one === (stored as { format?: unknown }).format) ?? "css");
+  };
+  const { ready, savedAt, refused } = useDraft<LabState & { format: Format }>("lab", untouched ? null : { ...state, format }, restore);
+  // The database behind the draft may not finish while the page closes. A note in the small store does.
+  const work = useRef<{ value: object | null; changedAt: number; savedAt: number }>({ value: null, changedAt: 0, savedAt: 0 });
   useEffect(() => {
-    // The first thing a browser stores takes it longest. With that done early, a change made right before the page
-    // is closed is not the first.
-    void removeKey("lab-none").catch(() => undefined);
+    work.current = { ...work.current, value: untouched ? null : { ...state, format }, changedAt: Date.now() };
+  }, [state, format, untouched]);
+  useEffect(() => {
+    work.current = { ...work.current, savedAt: savedAt ?? 0 };
+  }, [savedAt]);
+  useEffect(() => {
+    const leave = () => {
+      const { value, changedAt, savedAt: at } = work.current;
+      if (value && changedAt >= at) leaveNote(localStorage, value, Date.now());
+    };
+    const hide = () => {
+      if (document.visibilityState === "hidden") leave();
+    };
+    window.addEventListener("pagehide", leave);
+    document.addEventListener("visibilitychange", hide);
+    return () => {
+      window.removeEventListener("pagehide", leave);
+      document.removeEventListener("visibilitychange", hide);
+    };
   }, []);
   useEffect(() => {
     if (!ready) return;
-    if (savedAt === null) {
+    const note = takeNote(localStorage, savedAt);
+    if (note) restore(note);
+    else if (savedAt === null) {
       const old = oldState();
       if (old) reset(old);
     }
@@ -295,7 +316,7 @@ export function Lab() {
           </section>
           <section className="panel" aria-label={t("All settings")}>
             {PARTS[state.tool].panel}
-            {draft.refused ? <p className="hint panel-note">This browser does not let the site keep anything. Copy a link or export your work before you leave.</p> : null}
+            {refused ? <p className="hint panel-note">This browser does not let the site keep anything. Copy a link or export your work before you leave.</p> : null}
           </section>
           <Corner history={history} onCopy={copyCode} onShare={share} />
           {intake.field}

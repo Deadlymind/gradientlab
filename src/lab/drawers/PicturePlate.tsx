@@ -88,10 +88,10 @@ export function PicturePlate() {
         </div>
       ) : (
         <>
-          <div className="photo checks">
+          <div className="photo">
             {/* The address points into this tab's memory, so there is nothing for next/image to do. */}
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            {work.picture ? <img src={work.picture.url} width={work.picture.width} height={work.picture.height} alt={t("The picture you chose")} /> : null}
+            {work.picture ? <img className="checks" src={work.picture.url} width={work.picture.width} height={work.picture.height} alt={t("The picture you chose")} /> : null}
           </div>
           {work.problem ? <p className="problem">{work.problem}</p> : null}
           {work.problem ? null : (

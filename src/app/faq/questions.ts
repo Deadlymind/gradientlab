@@ -66,7 +66,7 @@ export const TOPICS: readonly { title: string; list: readonly Question[] }[] = [
     list: [
       {
         q: "Which output formats do I get?",
-        a: "Every tool gives you plain CSS, a version built on CSS custom properties, and Tailwind CSS v4 arbitrary-value classes. Gradients, mesh gradients and clip-path shapes also have an SVG version, and gradients and meshes can be downloaded as a PNG or SVG at any size up to 5120 pixels per side.",
+        a: "Every tool gives you plain CSS, a version built on CSS custom properties, and Tailwind CSS v4 arbitrary-value classes. Gradients, mesh gradients and clip-path shapes also have an SVG version, and gradients, meshes and shapes can be downloaded as a PNG or SVG at any size up to 5120 pixels per side. Shapes keep a transparent background.",
       },
       {
         q: "Can I edit CSS I already have?",

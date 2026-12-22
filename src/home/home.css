@@ -17,6 +17,10 @@
     --lamp-4-size: 4%;
   }
 }
+/* A lamp that was put below the frame can still be taken. Lamps that move on their own pass behind it. */
+.hero:not([data-moving]) .lamp {
+  z-index: 21;
+}
 .hero-words {
   width: fit-content;
   max-width: 100%;
@@ -529,7 +533,7 @@
     min-height: max(100svh, 780px);
   }
   .hero h1 {
-    font-size: clamp(52px, 17.4vw, 132px);
+    font-size: clamp(50px, 16.4vw, 120px);
   }
   .hero-words {
     padding-top: 84px;
