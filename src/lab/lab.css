@@ -1965,3 +1965,40 @@ p.btn-long {
     position: static;
   }
 }
+/* On phones the drawing stands above its word, so that “Віддзеркалити” and “verwijderen” have the whole key. */
+@media (max-width: 639px) {
+  html:not([lang="en"]) .ruler-fields .ops .op {
+    flex-direction: column;
+    justify-content: center;
+    gap: 2px;
+    padding-inline: 2px;
+    font-size: 13px;
+    text-align: center;
+  }
+  html:not([lang="en"]) .ruler-fields .ops .op span {
+    overflow-wrap: break-word;
+    hyphens: manual;
+  }
+}
+/* The code of a colour, “#5b2bff”, can be read as a whole on every phone. */
+@media (min-width: 360px) and (max-width: 399px) {
+  .ruler-fields {
+    grid-template-columns: minmax(0, 1fr) 80px 80px;
+    gap: 10px 8px;
+  }
+  .ruler-fields .number {
+    width: 100%;
+  }
+}
+@media (max-width: 430px) {
+  html:not([lang="en"]) .ruler-fields {
+    grid-template-columns: 1fr 1fr;
+    gap: 10px 12px;
+  }
+  html:not([lang="en"]) .ruler-fields .colour {
+    grid-column: 1 / -1;
+  }
+  html:not([lang="en"]) .ruler-fields .number {
+    width: 100%;
+  }
+}

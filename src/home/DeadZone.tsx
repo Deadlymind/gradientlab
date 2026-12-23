@@ -76,11 +76,11 @@ export function DeadZone() {
           ))}
         </fieldset>
         <label className="paint">
-          <span>From</span>
+          <span>First colour</span>
           <input type="color" value={from} onChange={(event) => setPair([event.target.value, to])} />
         </label>
         <label className="paint">
-          <span>To</span>
+          <span>Second colour</span>
           <input type="color" value={to} onChange={(event) => setPair([from, event.target.value])} />
         </label>
       </div>
