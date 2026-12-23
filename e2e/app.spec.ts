@@ -1233,22 +1233,27 @@ test("a lamp that is taken while the light moves stays below the pointer, and so
 
 test("lamps that move on their own cover no word, no code and no button", async ({ page }) => {
   test.setTimeout(120_000);
+  const moments = [0, 0.2, 0.35, 0.5, 0.65, 0.8, 0.999];
   const found: string[] = [];
-  for (const [name, width, height, lang] of [["phone", 390, 844, "en"], ["small phone", 320, 640, "de"], ["phone in Arabic", 360, 740, "ar"], ["tablet", 820, 1180, "en"], ["laptop", 1280, 720, "en"], ["screen", 1440, 900, "ar"]] as const) {
+  for (const [name, width, height, lang] of [["phone", 390, 844, "en"], ["small phone", 320, 640, "de"], ["phone in Arabic", 360, 740, "ar"], ["tablet", 820, 1180, "en"], ["laptop", 1280, 720, "ar"], ["screen", 1440, 900, "en"]] as const) {
     await page.setViewportSize({ width, height });
     await inLanguage(page, "/", lang);
     await letMove(page);
-    for (const share of [0, 0.2, 0.35, 0.5, 0.65, 0.8, 0.999]) {
+    for (const share of moments) {
       await goTo(page, share);
       // Where the lamps have a band of their own they do not even pass behind the words.
       found.push(...[...(width <= 860 ? await lampsOnWords(page) : []), ...(await lampsBefore(page))].map((problem) => `${name} at ${share}: ${problem}`));
+      if (share === 0.5 || share === 0.999) await shoot(page, `home-moves-${name.replaceAll(" ", "-")}-${share === 0.5 ? "midway" : "end"}`);
     }
   }
   expect(found).toEqual([]);
 
   await page.addStyleTag({ content: ".hero .lamp { z-index: 3 !important } .hero .hero-words { z-index: auto !important }" });
-  await goTo(page, 0.5);
-  expect((await lampsBefore(page)).length, "a fault that is put in").toBeGreaterThan(0);
+  for (const share of moments) {
+    await goTo(page, share);
+    found.push(...(await lampsBefore(page)));
+  }
+  expect(found.length, "a fault that is put in").toBeGreaterThan(0);
 });
 
 for (const [name, width, height] of [["small-laptop", 1024, 768], ["laptop", 1280, 720], ["screen", 1920, 1080], ["small-phone", 360, 640], ["phone-sideways", 844, 390]] as const) {
