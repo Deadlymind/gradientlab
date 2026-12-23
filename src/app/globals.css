@@ -174,3 +174,22 @@
     font-family: var(--font-heading);
   }
 }
+
+/* Long words stay whole on phones: in the headlines, and in the row of gradient types. */
+@media (max-width: 420px) {
+  html:not([lang="en"]) h2.font-extrabold {
+    font-size: clamp(1.25rem, 6.4vw, 1.875rem);
+  }
+}
+@media (max-width: 345px) {
+  html:not([lang="en"]) h1.text-4xl {
+    font-size: 2rem;
+  }
+}
+html:not([lang="en"]) .inline-flex.w-full > button.flex-1 {
+  flex: 1 1 auto;
+  min-width: min-content;
+  padding-inline: 6px;
+  overflow-wrap: normal;
+  hyphens: manual;
+}
