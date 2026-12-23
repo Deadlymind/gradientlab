@@ -199,3 +199,8 @@ html:not([lang="en"]) li > button.min-w-0 > .font-mono {
   flex: none;
   white-space: nowrap;
 }
+@media (max-width: 345px) {
+  html[lang="tr"] h2.font-extrabold {
+    font-size: 1.15rem;
+  }
+}
