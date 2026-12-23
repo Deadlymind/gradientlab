@@ -21,10 +21,19 @@ describe("the light of the site", () => {
   });
 
   it("drifts inside the picture", () => {
-    for (const places of Object.values(PLACES)) {
-      const end = driftedPlaces(places);
+    for (const [room, places] of Object.entries(PLACES)) {
+      const end = driftedPlaces(places, room === "narrow");
       expect(end).not.toEqual(places);
       for (const { x, y } of end) for (const v of [x, y]) expect(v >= 6 && v <= 94).toBe(true);
     }
+  });
+
+  it("goes sideways on a narrow screen, so that no lamp crosses the words above or the plate below", () => {
+    expect(driftedPlaces(PLACES.narrow, true)).toEqual([
+      { x: 63, y: 57 },
+      { x: 88, y: 61 },
+      { x: 37, y: 61 },
+      { x: 12, y: 55 },
+    ]);
   });
 });

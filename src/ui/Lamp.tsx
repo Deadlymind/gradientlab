@@ -12,8 +12,9 @@ export type LampProps = {
   color: string;
   name: string;
   onMove: (x: number, y: number) => void;
-  /** Called before the first move of a drag or a key, and when it is over. */
-  onGrab?: () => void;
+  /** Called before the first move of a drag or a key. Says where the lamp really is, when it moves on its own. */
+  onGrab?: () => { x: number; y: number } | void;
+  /** Called when it is over. */
   onRelease?: () => void;
   /** Called when it is taken or gets the focus. */
   onChoose?: () => void;
@@ -57,8 +58,8 @@ export function Lamp({ x, y, color, name, onMove, onGrab, onRelease, onChoose, o
     if (step) {
       event.preventDefault();
       const far = event.shiftKey ? 10 : 1;
-      onGrab?.();
-      onMove(keep(x + step[0] * far), keep(y + step[1] * far));
+      const at = onGrab?.() ?? { x, y };
+      onMove(keep(at.x + step[0] * far), keep(at.y + step[1] * far));
       onRelease?.();
     } else if (onRemove && (event.key === "Delete" || event.key === "Backspace")) {
       event.preventDefault();

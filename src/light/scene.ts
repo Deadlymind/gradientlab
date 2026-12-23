@@ -44,8 +44,13 @@ export function sceneMesh(hour: Hour, places: readonly Place[]): MeshDesign {
   );
 }
 
-/** The other end of the movement on the home page: every lamp goes on by a third of a turn around the middle. */
-export function driftedPlaces(places: readonly Place[]): Place[] {
+/**
+ * The other end of the movement on the home page: every lamp goes on by a third of a turn around the middle. On a
+ * narrow screen the light turns over from left to right. There the lamps have a band between the words and the
+ * plate, and going sideways they never leave it.
+ */
+export function driftedPlaces(places: readonly Place[], narrow = false): Place[] {
+  if (narrow) return places.map(({ x, y }) => ({ x: Math.round((100 - x) * 10) / 10, y }));
   const keep = (v: number) => Math.round(Math.min(94, Math.max(6, v)) * 10) / 10;
   const turn = (Math.PI * 2) / 3;
   return places.map(({ x, y }) => ({ x: keep(50 + (x - 50) * Math.cos(turn) - (y - 50) * Math.sin(turn)), y: keep(50 + (x - 50) * Math.sin(turn) + (y - 50) * Math.cos(turn)) }));

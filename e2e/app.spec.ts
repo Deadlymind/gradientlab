@@ -1164,6 +1164,93 @@ test("in no language stands a lamp on a word, or breaks the name of a tool", asy
   expect(found).toEqual([]);
 });
 
+/** Lamps that lie over a word, the plate with the code or the frame, where they should pass behind them. */
+const lampsBefore = (page: Page) =>
+  page.evaluate(() => {
+    const solid = [...document.querySelectorAll<HTMLElement>(".hero h1 span, .hero-words p, .hero-plate, .top-tab")].map((part) => {
+      // A finger goes through the words while the lamps move, and so would this question.
+      part.style.pointerEvents = "auto";
+      const range = document.createRange();
+      range.selectNodeContents(part);
+      return { name: part.className || part.textContent, box: (part.matches(".hero-plate, .top-tab") ? part : range).getBoundingClientRect() };
+    });
+    return [...document.querySelectorAll(".hero .lamp")].flatMap((lamp, i) => {
+      const a = lamp.getBoundingClientRect();
+      return solid.flatMap(({ name, box: b }) => {
+        const [left, right, top, bottom] = [Math.max(a.left, b.left), Math.min(a.right, b.right), Math.max(a.top, b.top), Math.min(a.bottom, b.bottom)];
+        return left < right && top < bottom && lamp.contains(document.elementFromPoint((left + right) / 2, (top + bottom) / 2)) ? [`lamp ${i + 1} lies over “${name}”`] : [];
+      });
+    });
+  });
+
+const letMove = async (page: Page) => {
+  await page.locator('.hero-plate input[value="moving"]').check({ force: true });
+  await expect.poll(() => page.evaluate(() => document.getAnimations().length)).toBeGreaterThan(0);
+};
+/** Stops everything that moves at one moment, from 0 to 1. */
+const goTo = (page: Page, share: number) =>
+  page.evaluate((share) => {
+    for (const one of document.getAnimations()) {
+      one.pause();
+      one.currentTime = Number(one.effect?.getComputedTiming().duration) * share;
+    }
+  }, share);
+
+test("a lamp that is taken while the light moves stays below the pointer, and so do the others", async ({ page }) => {
+  await open(page, "/");
+  await letMove(page);
+  await goTo(page, 0.5);
+  const middles = () => page.locator(".hero .lamp").evaluateAll((lamps) => lamps.map((lamp) => lamp.getBoundingClientRect()).map(({ left, top, width, height }) => [left + width / 2, top + height / 2]));
+  const before = await middles();
+  // One that lies free, so that a hand can take it.
+  const free = await page.locator(".hero .lamp").evaluateAll((lamps) => lamps.findIndex((lamp) => { const { left, top, width, height } = lamp.getBoundingClientRect(); return lamp.contains(document.elementFromPoint(left + width / 2, top + height / 2)); }));
+  expect(free).toBeGreaterThan(-1);
+  const [x, y] = before[free];
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  await page.mouse.move(x + 30, y + 12, { steps: 4 });
+  await page.mouse.up();
+  await expect(page.locator('.hero-plate input[value="still"]')).toBeChecked();
+  const after = await middles();
+  for (const [i, [left, top]] of after.entries()) {
+    expect(Math.abs(left - before[i][0] - (i === free ? 30 : 0)), `lamp ${i + 1} from the left`).toBeLessThan(2.5);
+    expect(Math.abs(top - before[i][1] - (i === free ? 12 : 0)), `lamp ${i + 1} from above`).toBeLessThan(2.5);
+  }
+
+  // An arrow key takes a step from where the lamp is, and not from where it set out.
+  await letMove(page);
+  await goTo(page, 0.5);
+  const under = await middles();
+  await page.locator(".hero .lamp").nth(2).focus();
+  await page.keyboard.press("ArrowDown");
+  await expect(page.locator('.hero-plate input[value="still"]')).toBeChecked();
+  const step = (await page.locator(".hero").evaluate((hero) => hero.getBoundingClientRect().height)) / 100;
+  for (const [i, [left, top]] of (await middles()).entries()) {
+    expect(Math.abs(left - under[i][0]), `lamp ${i + 1} from the left, by key`).toBeLessThan(2.5);
+    expect(Math.abs(top - under[i][1] - (i === 2 ? step : 0)), `lamp ${i + 1} from above, by key`).toBeLessThan(2.5);
+  }
+});
+
+test("lamps that move on their own cover no word, no code and no button", async ({ page }) => {
+  test.setTimeout(120_000);
+  const found: string[] = [];
+  for (const [name, width, height, lang] of [["phone", 390, 844, "en"], ["small phone", 320, 640, "de"], ["phone in Arabic", 360, 740, "ar"], ["tablet", 820, 1180, "en"], ["laptop", 1280, 720, "en"], ["screen", 1440, 900, "ar"]] as const) {
+    await page.setViewportSize({ width, height });
+    await inLanguage(page, "/", lang);
+    await letMove(page);
+    for (const share of [0, 0.2, 0.35, 0.5, 0.65, 0.8, 0.999]) {
+      await goTo(page, share);
+      // Where the lamps have a band of their own they do not even pass behind the words.
+      found.push(...[...(width <= 860 ? await lampsOnWords(page) : []), ...(await lampsBefore(page))].map((problem) => `${name} at ${share}: ${problem}`));
+    }
+  }
+  expect(found).toEqual([]);
+
+  await page.addStyleTag({ content: ".hero .lamp { z-index: 3 !important } .hero .hero-words { z-index: auto !important }" });
+  await goTo(page, 0.5);
+  expect((await lampsBefore(page)).length, "a fault that is put in").toBeGreaterThan(0);
+});
+
 for (const [name, width, height] of [["small-laptop", 1024, 768], ["laptop", 1280, 720], ["screen", 1920, 1080], ["small-phone", 360, 640], ["phone-sideways", 844, 390]] as const) {
   test(`the light and the lab on a ${name}`, async ({ page }) => {
     test.setTimeout(60_000);

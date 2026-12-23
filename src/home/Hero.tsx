@@ -47,10 +47,10 @@ export function Hero() {
   const design = useMemo(() => {
     const mesh = sceneMesh(hour, places);
     if (!moving) return mesh;
-    const end = driftedPlaces(places);
+    const end = driftedPlaces(places, narrow);
     const drifting = writeMesh(mesh, { ...mesh, blobs: mesh.blobs.map((blob, i) => ({ ...blob, ...end[i] })) }, "end");
     return { ...drifting, motion: { ...drifting.motion, on: true, seconds: 9 } };
-  }, [hour, places, moving]);
+  }, [hour, places, moving, narrow]);
   const css = useMemo(() => getOutput({ ...EMPTY, tool: "mesh", mesh: design }).css, [design]);
 
   // What the words lie on, and which colour reads best there.
@@ -65,20 +65,18 @@ export function Hero() {
   }, [design, ground]);
 
   /** Takes the lamps where the movement has brought them, so that the one below the finger stays there. */
-  const grab = (index: number) => {
+  const grab = (index: number): Place | undefined => {
     setHeld(index);
     setTouched(true);
-    if (!moving) return;
     const box = stage.current?.getBoundingClientRect();
-    const lamps = [...(stage.current?.querySelectorAll(".lamp") ?? [])];
-    if (box && lamps.length)
-      setMoved(
-        lamps.map((lamp) => {
-          const { left, top, width, height } = lamp.getBoundingClientRect();
-          return { x: Math.round(((left + width / 2 - box.left) / box.width) * 1000) / 10, y: Math.round(((top + height / 2 - box.top) / box.height) * 1000) / 10 };
-        }),
-      );
+    if (!moving || !box) return;
+    const now = [...(stage.current?.querySelectorAll(".lamp") ?? [])].map((lamp) => {
+      const { left, top, width, height } = lamp.getBoundingClientRect();
+      return { x: Math.round(((left + width / 2 - box.left) / box.width) * 1000) / 10, y: Math.round(((top + height / 2 - box.top) / box.height) * 1000) / 10 };
+    });
+    setMoved(now);
     setMoving(false);
+    return now[index];
   };
 
   const own = places !== planned && !moving ? Object.fromEntries(places.flatMap(({ x, y }, i) => [[`--lamp-${i + 1}-x`, `${x}%`], [`--lamp-${i + 1}-y`, `${y}%`]])) : {};

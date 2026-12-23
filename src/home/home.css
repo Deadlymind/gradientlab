@@ -19,9 +19,17 @@
     --lamp-4-size: 4%;
   }
 }
-/* A lamp that was put below the frame can still be taken. Lamps that move on their own pass behind it. */
+/* A lamp that was put below the frame can still be taken. */
 .hero:not([data-moving]) .lamp {
   z-index: 21;
+}
+/* Lamps that move on their own pass behind the frame, the plate and the words. The words let a finger through to them. */
+.hero[data-moving] .lamp {
+  z-index: 0;
+}
+.hero[data-moving] .hero-words {
+  z-index: 1;
+  pointer-events: none;
 }
 .hero-words {
   grid-area: 1 / 1 / -1 / -1;
