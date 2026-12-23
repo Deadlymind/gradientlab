@@ -968,7 +968,9 @@
   cursor: grab;
   touch-action: none;
 }
+/* It reaches out of that room, and must not draw a finger that is meant for the next stop. */
 .stop-dot {
+  pointer-events: none;
   position: absolute;
   top: 8px;
   left: calc(-1 * var(--start));

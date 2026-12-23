@@ -656,9 +656,9 @@ test("the work and the favourites of the classic design are taken over, and stay
   const work = (angle: number, ...names: string[]) =>
     page.evaluate(
       ([angle, names]) => {
-        const layer = { type: "linear", angle, stops: [{ id: "a", color: "#112233", alpha: 1, pos: 0 }, { id: "b", color: "#ddeeff", alpha: 1, pos: 100 }] };
-        localStorage.setItem("gradientlab:state:v1", JSON.stringify({ tool: "gradient", gradient: { layers: [layer] } }));
-        localStorage.setItem("gradientlab:favourites:v1", JSON.stringify(names.map((name, i) => ({ id: name, name, at: 1700000000000 + i, tool: "gradient", data: { layers: [layer] } }))));
+        const layer = (angle: number) => ({ type: "linear", angle, stops: [{ id: "a", color: "#112233", alpha: 1, pos: 0 }, { id: "b", color: "#ddeeff", alpha: 1, pos: 100 }] });
+        localStorage.setItem("gradientlab:state:v1", JSON.stringify({ tool: "gradient", gradient: { layers: [layer(angle)] } }));
+        localStorage.setItem("gradientlab:favourites:v1", JSON.stringify(names.map((name, i) => ({ id: name, name, at: 1700000000000 + i, tool: "gradient", data: { layers: [layer(name.length)] } }))));
       },
       [angle, names] as const,
     );

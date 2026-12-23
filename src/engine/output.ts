@@ -49,6 +49,7 @@ const FITS_WORDS = "The box is as wide as its words, so that they get all the co
 const DROP_SHADOW = "Gradient text has a transparent fill, so a text-shadow would show through the letters. The shadow is written as filter: drop-shadow() instead.";
 const NEW_SYNTAX = "The “in oklch / oklab” syntax needs Chrome 111, Safari 16.2 or Firefox 127 and newer. Turn on Smooth for a version that works everywhere.";
 const MOTION_SUPPORT = "Moving custom properties needs Chrome 85, Safari 16.4 or Firefox 128 and newer. Older browsers show the start and jump to the end.";
+const COLOUR_MOTION_SUPPORT = "A gradient whose colours move needs Chrome 111, Safari 16.4 or Firefox 128 and newer. Older browsers may not show it at all.";
 
 /** Only the CSS itself can hold a movement. */
 const onlyStill = (moving: boolean): Output["lacks"] => (moving ? { vars: MOTION_LEFT_OUT, tailwind: MOTION_LEFT_OUT, svg: MOTION_LEFT_OUT } : {});
@@ -91,7 +92,7 @@ function gradientOutput(state: LabState): Output {
     lacks: onlyStill(moving !== null),
     notes: {
       svg: [svg ? "SVG blends in sRGB, so OKLCH and OKLAB layers are baked into extra stops. Use Export image to pick a size." : layers.length ? "Conic gradients have no SVG equivalent. Use Export image to download a PNG instead." : "All layers are hidden, so there is nothing to draw."],
-      css: some(design.motion.on && !moving ? STANDS_STILL : moving && MOTION_SUPPORT, newSyntax && NEW_SYNTAX),
+      css: some(design.motion.on && !moving ? STANDS_STILL : moving && (moving.includes(" in srgb") ? COLOUR_MOTION_SUPPORT : MOTION_SUPPORT), newSyntax && NEW_SYNTAX),
       vars: some(newSyntax && NEW_SYNTAX),
       tailwind: some(newSyntax && NEW_SYNTAX),
     },

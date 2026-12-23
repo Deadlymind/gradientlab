@@ -36,7 +36,7 @@ export const TOPICS: readonly { title: string; list: readonly Question[] }[] = [
     list: [
       {
         q: "How do I make a gradient move?",
-        a: "Turn on Motion, choose End, and change an angle, a place or a colour. The lab writes the way between the two states as CSS keyframes, with no script. Moving custom properties needs Chrome 85, Safari 16.4 or Firefox 128 and newer; older browsers show the start and jump to the end. For visitors who have asked their device for less motion, the code switches the movement off.",
+        a: "Turn on Motion, choose End, and change an angle, a place or a colour. The lab writes the way between the two states as CSS keyframes, with no script. It needs Chrome 111, Safari 16.4 or Firefox 128 and newer. For visitors who have asked their device for less motion, the code switches the movement off.",
       },
       {
         q: "What is grain for?",

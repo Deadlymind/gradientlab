@@ -39,7 +39,7 @@ export default function PrivacyPage() {
         </Part>
         <Part title="Share links">
           <p>A share link holds the design itself, behind the # sign. Browsers keep that part to themselves and do not send it to the server, so not even the host of this site learns what is in it. Anyone you give the link to can see and edit a copy of the design.</p>
-          <p>Links made with an earlier version have “?d=” in them. They still work, but the host may see that part in its access log when somebody opens one.</p>
+          <p>Links made in the classic design have “?d=” in them. They open here too, but the host may see that part in its access log when somebody opens one.</p>
         </Part>
         <Part title="Clipboard access">
           <p>Copy buttons write to your clipboard only when you press them. GradientLab never reads your clipboard on its own: it only gets what you paste.</p>
@@ -53,7 +53,7 @@ export default function PrivacyPage() {
         </Part>
         <Part title="Changes to this policy">
           <p>If this policy changes, the updated version will be published on this page with a new revision date.</p>
-          <p>Last updated 22 December 2026</p>
+          <p>Last updated 23 December 2026</p>
         </Part>
       </div>
     </div>

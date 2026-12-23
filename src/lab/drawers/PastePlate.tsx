@@ -63,6 +63,7 @@ export function PastePlate({ first, cut }: { first: string; /** There was more o
   return (
     <Plate title="Paste CSS">
       <p className="hint">Paste a gradient, box-shadow or text-shadow value (with or without the property name) and edit it visually.</p>
+      <p className="hint">The Tailwind classes that this lab writes can be read too.</p>
       <textarea
         dir="ltr"
         className="code-field"

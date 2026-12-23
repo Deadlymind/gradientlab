@@ -67,6 +67,10 @@ describe("the code of a gradient", () => {
     expect(getOutput({ ...state, gradient: on }).lacks).toEqual({});
     const moving = { ...on, motion: { ...on.motion, to: { [on.layers[0].id]: { angle: 300 } } } };
     expect(getOutput({ ...state, gradient: moving }).css).toContain("@keyframes gradient-moves");
+    expect(getOutput({ ...state, gradient: moving }).notes.css?.join(" ")).toContain("Older browsers show the start");
+    // Colours on their way have to be blended in a space that is written out, which old browsers do not know.
+    const coloured = { ...on, layers: [{ ...on.layers[0], space: "srgb" as const }], motion: { ...on.motion, to: { [on.layers[0].stops[0].id]: { color: "#ff0000" } } } };
+    expect(getOutput({ ...state, gradient: coloured }).notes.css?.join(" ")).toContain("may not show it at all");
   });
 
   it("names what a format cannot hold", () => {

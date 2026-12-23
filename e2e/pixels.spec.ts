@@ -238,6 +238,7 @@ for (const [name, tool, design] of MOVING) {
     const pictures: Buffer[] = [];
     for (const at of [0, 0.2, 0.5, 0.8, 1]) {
       await moment.fill(String(at * 1000));
+      // At both ends nothing is on its way, so there no more than a few pixels on a hard edge may be shared out differently.
       const shown = await stage(page);
       pictures.push(shown);
       await empty.evaluate((share) => {
@@ -247,7 +248,7 @@ for (const [name, tool, design] of MOVING) {
           one.currentTime = Math.min(share * length, length - 0.001);
         }
       }, at);
-      note(`at ${at}`, await compare(empty, shown, await picture(empty)), ({ worst, mean, over8 }) => mean <= 0.8 && over8 <= 0.8 && (at % 1 !== 0 || worst <= 3));
+      note(`at ${at}`, await compare(empty, shown, await picture(empty)), ({ mean, over2, over8 }) => mean <= 0.8 && over8 <= 0.8 && (at % 1 !== 0 || over2 <= 0.01));
     }
     if ((design.motion as { loop: string }).loop === "once") {
       await empty.evaluate(() => document.getAnimations().forEach((one) => one.finish()));
