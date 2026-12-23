@@ -56,10 +56,10 @@ export function SixWords() {
         {WORDS.map(({ tool, word, text, tile, plate, style }) => (
           <li key={tool} data-tool={tool}>
             <Link href={`/lab/?tool=${tool}`} style={tile}>
-              <span className="six-plate" style={plate}>
-                <strong style={style}>{word}</strong>
+              <div className="six-plate" style={plate}>
+                <h3 style={style}>{word}</h3>
                 <span className="six-text">{text}</span>
-              </span>
+              </div>
             </Link>
           </li>
         ))}

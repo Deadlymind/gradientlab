@@ -521,12 +521,12 @@
   align-self: stretch;
   align-content: end;
 }
-.six strong {
+.six h3 {
   font: 900 clamp(52px, 11.4vw, 210px) / 0.9 var(--display);
   letter-spacing: -0.055em;
   overflow-wrap: anywhere;
 }
-.six li:is(:nth-child(2), :nth-child(3), :nth-child(5), :nth-child(6)) strong {
+.six li:is(:nth-child(2), :nth-child(3), :nth-child(5), :nth-child(6)) h3 {
   font-size: clamp(48px, 7vw, 124px);
 }
 .six-text {
@@ -650,14 +650,14 @@
   .six a {
     min-height: 220px;
   }
-  .six strong,
-  .six li:is(:nth-child(2), :nth-child(3), :nth-child(5), :nth-child(6)) strong {
+  .six h3,
+  .six li:is(:nth-child(2), :nth-child(3), :nth-child(5), :nth-child(6)) h3 {
     font-size: clamp(56px, 18vw, 120px);
   }
   .six [data-tool="shape"] .six-plate {
     padding-inline: 22% 16%;
   }
-  .six li[data-tool="shape"]:nth-child(6) strong {
+  .six li[data-tool="shape"]:nth-child(6) h3 {
     font-size: clamp(40px, 13vw, 96px);
   }
 }
@@ -671,10 +671,16 @@ html:not([lang="en"]) .hero h1 {
 }
 /* The six tools have longer names in other languages: “Vakschaduw”, “Boxschatten”, “Bayangan”. */
 @media (max-width: 639px) {
-  html:not([lang="en"]) .six li:nth-child(n) strong {
+  html:not([lang="en"]) .six li:nth-child(n) h3 {
     font-size: clamp(34px, 12.6vw, 96px);
   }
-  html:not([lang="en"]) .six li:is([data-tool="shadow"], [data-tool="glass"]) strong {
+  html:not([lang="en"]) .six li:is([data-tool="shadow"], [data-tool="glass"]) h3 {
     font-size: clamp(30px, 11.4vw, 84px);
+  }
+}
+
+@media (min-width: 861px) {
+  html:is([lang="ru"], [lang="uk"]) .six li[data-tool="shape"]:nth-child(6) h3 {
+    font-size: clamp(42px, 5.2vw, 100px);
   }
 }
