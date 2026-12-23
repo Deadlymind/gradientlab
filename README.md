@@ -4,6 +4,10 @@
 
 A free visual generator for CSS gradients, shadows, glass effects and shapes that runs entirely in the browser. There is no backend, database, authentication or paid API: every design is generated, parsed and exported on the user's device.
 
+## Two designs
+
+Two designs of this app live at the same address: the classic one, which visitors see first, and the new one. The button in the header changes between them, and a cookie remembers the choice. This branch holds the classic design; the new one is in the branch [`new-design`](https://github.com/Deadlymind/gradientlab/tree/new-design). `.github/workflows/publish.yml` builds both and publishes them together, and `src/design/` explains how the change works.
+
 ## Features
 
 One workspace with a tool switcher. Every tool has a live preview and copyable code.
