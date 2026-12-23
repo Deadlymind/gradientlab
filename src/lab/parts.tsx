@@ -20,10 +20,10 @@ export function useNextFocus(box: RefObject<HTMLElement | null>, chosen: string)
 }
 
 /** A part of the panel that folds. What is set inside stays readable on the right when it is closed. */
-export function Group({ title, value, open = false, children }: { title: string; value?: ReactNode; /** How it starts. After that it is up to the visitor. */ open?: boolean; children: ReactNode }) {
+export function Group({ title, value, open = false, onOpen, children }: { title: string; value?: ReactNode; /** How it starts. After that it is up to the visitor. */ open?: boolean; onOpen?: (open: boolean) => void; children: ReactNode }) {
   const [first] = useState(open);
   return (
-    <details className="group" open={first}>
+    <details className="group" open={first} onToggle={onOpen ? (event) => onOpen(event.currentTarget.open) : undefined}>
       <summary>
         <h2>{title}</h2>
         {value ? <span className="group-value">{value}</span> : null}

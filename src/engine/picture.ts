@@ -1,7 +1,7 @@
 /** Reads a gradient or a mesh out of the pixels of a picture. */
-import { oklabToRgb, rgbToHex, rgbToOklab } from "./color";
+import { hexToRgb, oklabToRgb, rgbToHex, rgbToOklab } from "./color";
 import { type MeshDesign, makeBlob, makeMesh } from "./designs";
-import { type GradientDesign, linearLength, makeGradient, makeLayer, makeStop } from "./gradient";
+import { type GradientDesign, type GradientStop, linearLength, makeGradient, makeLayer, makeStop } from "./gradient";
 
 /** RGBA, row by row. A few thousand pixels are plenty: gradients live in the large shapes. */
 export type Pixels = { width: number; height: number; data: ArrayLike<number> };
@@ -10,7 +10,7 @@ export type StopCount = "auto" | 3 | 4 | 5;
 export type GradientReading = {
   design: GradientDesign;
   angle: number;
-  /** The share of all colour differences in the picture that the gradient reproduces, 0 to 1. */
+  /** The share of all colour differences in the picture that the gradient reproduces as it is offered, 0 to 1. */
   match: number;
 };
 export type MeshReading = { design: MeshDesign; match: number };
@@ -26,6 +26,20 @@ function strengthened([L, a, b]: Triple, strength: number): Triple {
   const own = Math.hypot(a, b);
   const factor = own > 0.004 ? Math.min(1.7, Math.max(1, strength / own)) : 1;
   return [L, a * factor, b * factor];
+}
+
+const BINS = 48;
+
+/** In a picture of a few pixels each one would be a slice of its own at any angle, so its pixels are drawn larger. */
+function enlarged(pixels: Pixels): Pixels {
+  const { width, height, data } = pixels;
+  const by = Math.ceil(BINS / Math.max(width, height));
+  if (by < 2) return pixels;
+  const large = new Uint8ClampedArray(width * by * height * by * 4);
+  for (let y = 0; y < height * by; y++) {
+    for (let x = 0; x < width * by; x++) for (let c = 0; c < 4; c++) large[(y * width * by + x) * 4 + c] = data[(Math.floor(y / by) * width + Math.floor(x / by)) * 4 + c];
+  }
+  return { width: width * by, height: height * by, data: large };
 }
 
 /** The visible pixels in OKLab, where equal distances look equally different. */
@@ -59,7 +73,18 @@ function pointsOf({ width, height, data }: Pixels): Points | null {
   return { count, x, y, weight, lab, total, mean, spread };
 }
 
-const BINS = 48;
+/** The part of the picture that holds something, with the places of its pixels counted from there. */
+function cropped(points: Points): { points: Points; width: number; height: number } {
+  let [left, top, right, bottom] = [Infinity, Infinity, 0, 0];
+  for (let i = 0; i < points.count; i++) {
+    left = Math.min(left, points.x[i] - 0.5);
+    top = Math.min(top, points.y[i] - 0.5);
+    right = Math.max(right, points.x[i] + 0.5);
+    bottom = Math.max(bottom, points.y[i] + 0.5);
+  }
+  return { points: { ...points, x: points.x.map((x) => x - left), y: points.y.map((y) => y - top) }, width: right - left, height: bottom - top };
+}
+
 type Profile = {
   weight: Float64Array;
   lab: Float64Array;
@@ -69,19 +94,22 @@ type Profile = {
   lost: number;
 };
 
+/** How far along a gradient line at this angle each pixel lies, 0 to 1. */
+function along(points: Points, angle: number, width: number, height: number): (i: number) => number {
+  const rad = (angle * Math.PI) / 180;
+  const [dx, dy, length] = [Math.sin(rad), -Math.cos(rad), linearLength(angle, width, height)];
+  return (i) => ((points.x[i] - width / 2) * dx + (points.y[i] - height / 2) * dy) / length + 0.5;
+}
+
 /** Sorts the pixels into slices across a gradient line at this angle and averages each slice. */
 function profile(points: Points, angle: number, width: number, height: number): Profile {
-  const rad = (angle * Math.PI) / 180;
-  const dx = Math.sin(rad);
-  const dy = -Math.cos(rad);
-  const length = linearLength(angle, width, height);
+  const at = along(points, angle, width, height);
   const weight = new Float64Array(BINS);
   const lab = new Float64Array(BINS * 3);
   const strength = new Float64Array(BINS);
   let squares = 0;
   for (let i = 0; i < points.count; i++) {
-    const t = ((points.x[i] - width / 2) * dx + (points.y[i] - height / 2) * dy) / length + 0.5;
-    const bin = Math.max(0, Math.min(BINS - 1, Math.floor(t * BINS)));
+    const bin = Math.max(0, Math.min(BINS - 1, Math.floor(at(i) * BINS)));
     const w = points.weight[i];
     weight[bin] += w;
     strength[bin] += w * Math.hypot(points.lab[i * 3 + 1], points.lab[i * 3 + 2]);
@@ -100,6 +128,24 @@ function profile(points: Points, angle: number, width: number, height: number): 
     }
   }
   return { weight, lab, strength, lost: Math.max(0, squares) };
+}
+
+/** Where a picture has nothing to see, a slice takes the colours of its neighbours, with next to no weight. */
+function bridged(slices: Profile, total: number): Profile {
+  const weight = slices.weight.slice();
+  const lab = slices.lab.slice();
+  const strength = slices.strength.slice();
+  const filled = [...weight].flatMap((w, bin) => (w ? [bin] : []));
+  for (let bin = 0; bin < BINS; bin++) {
+    if (weight[bin]) continue;
+    const after = filled.find((one) => one > bin) ?? filled[filled.length - 1];
+    const before = filled.findLast((one) => one < bin) ?? after;
+    const t = after > before ? (bin - before) / (after - before) : 0;
+    for (let c = 0; c < 3; c++) lab[bin * 3 + c] = lab[before * 3 + c] * (1 - t) + lab[after * 3 + c] * t;
+    strength[bin] = strength[before] * (1 - t) + strength[after] * t;
+    weight[bin] = (total / BINS) * 1e-6;
+  }
+  return { ...slices, weight, lab, strength };
 }
 
 /** Solves a small system of equations with one right side per colour channel. */
@@ -202,39 +248,56 @@ const forwards = (angle: number) => (angle > 45 && angle <= 225 ? angle : (angle
  * consistently, then the stops along it. Null when nothing of the picture can be seen.
  */
 export function readGradient(pixels: Pixels, count: StopCount = "auto"): GradientReading | null {
-  const points = pointsOf(pixels);
-  if (!points) return null;
-  const { width, height } = pixels;
+  const seen = pointsOf(enlarged(pixels));
+  if (!seen) return null;
+  const { points, width, height } = cropped(seen);
+  const design = (angle: number, stops: GradientStop[]) => makeGradient([makeLayer({ type: "linear", angle, space: "oklab", stops })]);
+  if (points.spread < 1e-6 * points.total) {
+    // In a picture of one colour every place is as good as any other.
+    const color = rgbToHex(...oklabToRgb(...points.mean));
+    const last = count === "auto" ? 2 : count - 1;
+    return { design: design(180, Array.from({ length: last + 1 }, (_, i) => makeStop(color, Math.round((i / last) * 100)))), angle: 180, match: 1 };
+  }
   let best = { angle: 180, slices: profile(points, 180, width, height) };
-  const look = (angle: number) => {
+  const look = (angle: number, least: number) => {
     const slices = profile(points, angle, width, height);
     // Only a clear win counts, so that an even picture keeps the plain direction.
-    if (slices.lost < best.slices.lost * 0.998 - 1e-9) best = { angle, slices };
+    if (slices.lost < best.slices.lost * 0.998 - least) best = { angle, slices };
   };
-  for (let angle = 0; angle < 180; angle += 15) look(angle);
+  for (const angle of [90, 135, 45, 15, 30, 60, 75, 105, 120, 150, 165]) look(angle, points.spread * 0.001);
   const coarse = best.angle;
-  for (let step = -10; step <= 10; step += 2) if (step) look((coarse + step + 360) % 360);
+  for (let step = -10; step <= 10; step += 2) if (step) look((coarse + step + 360) % 360, points.spread * 1e-6);
   const angle = forwards(best.angle);
-  const slices = profile(points, angle, width, height);
-  const filled = [...slices.weight].flatMap((w, bin) => (w > points.total / BINS / 50 ? [bin] : []));
-  const first = filled[0] ?? 0;
-  const last = Math.max(first + 4, filled[filled.length - 1] ?? BINS - 1);
-  const error = (one: Fit) => (slices.lost + one.error) / Math.max(points.spread, 1e-9);
-  let chosen = fit(slices, first, Math.min(last, BINS - 1), count === "auto" ? 3 : count);
+  const found = profile(points, angle, width, height);
+  const slices = bridged(found, points.total);
+  const filled = [...found.weight].flatMap((w, bin) => (w > points.total / BINS / 50 ? [bin] : []));
+  // Five stops need five slices.
+  const first = Math.min(filled[0], BINS - 5);
+  const last = Math.max(first + 4, filled[filled.length - 1]);
+  const error = (one: Fit) => (slices.lost + one.error) / points.spread;
+  let chosen = fit(slices, first, last, count === "auto" ? 3 : count);
   if (count === "auto") {
     // One stop more has to be worth it.
     for (const more of [4, 5]) {
-      const next = fit(slices, first, Math.min(last, BINS - 1), more);
+      const next = fit(slices, first, last, more);
       if (error(chosen) - error(next) < 0.015) break;
       chosen = next;
     }
   }
-  const flat = points.spread < 1e-6 * points.total;
-  const span = chosen.knots[chosen.knots.length - 1] - chosen.knots[0];
-  // In a picture of one colour every place is as good as any other, so the stops stand at even distances.
-  const placeOf = (knot: number, i: number) => Math.round((flat ? i / (chosen.knots.length - 1) : (knot - chosen.knots[0]) / span) * 100);
-  const stops = chosen.knots.map((knot, i) => makeStop(rgbToHex(...oklabToRgb(...strengthened(chosen.colours[i], slices.strength[knot]))), placeOf(knot, i)));
-  return { design: makeGradient([makeLayer({ type: "linear", angle, space: "oklab", stops })]), angle, match: flat ? 1 : Math.max(0, 1 - error(chosen)) };
+  const stops = chosen.knots.map((knot, i) => makeStop(rgbToHex(...oklabToRgb(...strengthened(chosen.colours[i], slices.strength[knot]))), Math.round(((knot - first) / (last - first)) * 100)));
+
+  // How far off the gradient is that comes out of it: whole places, and colours as strong as they are offered.
+  const colours = stops.map((stop) => rgbToOklab(...hexToRgb(stop.color)));
+  const at = along(points, angle, width, height);
+  let off = 0;
+  for (let i = 0; i < points.count; i++) {
+    const place = Math.max(0, Math.min(100, ((at(i) * BINS - 0.5 - first) / (last - first)) * 100));
+    let s = 0;
+    while (s < stops.length - 2 && place > stops[s + 1].pos) s++;
+    const t = (place - stops[s].pos) / (stops[s + 1].pos - stops[s].pos);
+    for (let c = 0; c < 3; c++) off += points.weight[i] * (points.lab[i * 3 + c] - colours[s][c] * (1 - t) - colours[s + 1][c] * t) ** 2;
+  }
+  return { design: design(angle, stops), angle, match: Math.max(0, 1 - off / points.spread) };
 }
 
 type Lamp = { x: number; y: number; size: number; colour: Triple };

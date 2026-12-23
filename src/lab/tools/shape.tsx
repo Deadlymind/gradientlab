@@ -225,7 +225,7 @@ export function ShapePanel() {
         />
       </div>
       {shape.mode === "radius" ? <RadiusGroups /> : <ClipGroups />}
-      <p className="hint panel-note">The shape is filled with your gradient. Change it with the Gradient tool.</p>
+      <p className="hint panel-note">The shape is filled with your gradient. The code here is only the outline: change and copy the colours in the Gradient tool.</p>
     </>
   );
 }

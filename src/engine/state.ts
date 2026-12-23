@@ -19,12 +19,12 @@ export const TOOL_LABELS: Record<ToolId, string> = {
 
 /**
  * The sample headline that is laid over a gradient or a mesh to see whether it can be read. Not part of the design.
- * Its colour is "auto" or a hex value.
+ * Its colour is "auto" or a hex value, and only a colour of one's own can let the light through.
  */
-export type TextCheck = { on: boolean; text: string; sample?: boolean; size: number; weight: number; x: number; y: number; color: string };
+export type TextCheck = { on: boolean; text: string; sample?: boolean; size: number; weight: number; x: number; y: number; color: string; alpha: number };
 
 export const CHECK_LABEL = "Can you read this?";
-export const defaultCheck = (): TextCheck => ({ on: false, text: CHECK_LABEL, sample: true, size: 64, weight: 700, x: 50, y: 50, color: "auto" });
+export const defaultCheck = (): TextCheck => ({ on: false, text: CHECK_LABEL, sample: true, size: 64, weight: 700, x: 50, y: 50, color: "auto", alpha: 1 });
 
 export type LabState = {
   tool: ToolId;
@@ -148,7 +148,8 @@ function cleanFinish(r: Raw, ids: ReadonlySet<string>): Finish {
     veil: { color: hex(veil.color, plain.veil.color), alpha: num(veil.alpha, 0, 0, 1) },
     motion: {
       on: bool(motion.on, false),
-      seconds: num(motion.seconds, plain.motion.seconds, 0.2, 120),
+      // More than three flashes in a second can be dangerous, and "from the start again" jumps once in each round.
+      seconds: num(motion.seconds, plain.motion.seconds, 0.5, 120),
       ease: oneOf(motion.ease, MOTION_EASES, plain.motion.ease),
       loop: oneOf(motion.loop, MOTION_LOOPS, plain.motion.loop),
       to: Object.fromEntries(Object.entries(obj(motion.to)).flatMap(([key, value]) => (ids.has(key) ? [[key, cleanMoved(value)] as const] : [])).filter(([, moved]) => Object.keys(moved).length)),
@@ -319,6 +320,7 @@ function cleanCheck(v: unknown): TextCheck {
     x: num(r.x, 50, 0, 100),
     y: num(r.y, 50, 0, 100),
     color: isHex(r.color) ? r.color.toLowerCase() : "auto",
+    alpha: isHex(r.color) ? num(r.alpha, 1, 0, 1) : 1,
   };
 }
 

@@ -229,10 +229,12 @@ export function Lab() {
   }, [showCss]);
 
   // --- Everything that leaves the lab ------------------------------------------------------------
-  const copyCode = () => {
+  const copyCode = async () => {
     const output = getOutput(state, t("Use it with:"));
     const shown = output[format] === null ? "css" : format;
-    void copy(output[shown] ?? output.css, t(COPIED[shown]));
+    const lacks = output.lacks[shown];
+    // Somebody who pastes it elsewhere would only find out there that a part is missing.
+    if ((await copy(output[shown] ?? output.css, t(COPIED[shown]))) && lacks) toast.success(COPIED[shown], { id: "copied", description: lacks, duration: 7000 });
   };
   const share = () => void copy(linkTo(window.location, openDesign(state)), t("Share link copied"));
   const surpriseMe = () => {
@@ -254,7 +256,7 @@ export function Lab() {
     { id: "move", title: "Arrow keys move what is chosen, with Shift in larger steps", group: "Edit", keys: ["left", "right", "up", "down"], onlyKeys: true },
     { id: "remove", title: "Remove the chosen stop, lamp or point", group: "Edit", keys: "delete", onlyKeys: true },
     { id: "play", title: "Play or stop the movement", group: "Motion", keys: "space", when: canPlay, run: () => (clock.get().playing ? clock.rest() : play()) },
-    { id: "copy", title: "Copy CSS", group: "Export", keys: "mod+enter", when: drawer !== "paste", run: copyCode },
+    { id: "copy", title: "Copy CSS", group: "Export", keys: "mod+enter", when: drawer !== "paste", run: () => void copyCode() },
     { id: "save", title: "Save this design", group: "Export", keys: "mod+s", run: () => open("saved"), also: "favourites shelf" },
     { id: "open", title: "Open a picture or a file with designs", group: "Export", keys: "mod+o", run: intake.pick, also: "import" },
     { id: "code", title: "Code", group: "Export", keys: "c", run: () => open(drawer === "code" ? null : "code") },
@@ -274,8 +276,10 @@ export function Lab() {
           <h1 className="sr">The lab: gradient, mesh, shadow, text, glass and shape tools</h1>
           <section className="stage" aria-label={t("Preview")} dir="ltr">
             <LabContext.Provider value={{ ...lab, state: seen }}>{PARTS[seen.tool].stage}</LabContext.Provider>
-            <button type="button" className="fold" aria-label={folded ? "Show the controls" : "Hide the controls"} title={folded ? "Show the controls" : "Hide the controls"} aria-expanded={!folded} onClick={() => setFolded(!folded)}>
+            {/* Nothing else tells where the controls went, so the way back is written on it. */}
+            <button type="button" className="fold" aria-label={folded ? undefined : "Hide the controls"} title={folded ? undefined : "Hide the controls"} aria-expanded={!folded} onClick={() => setFolded(!folded)}>
               <Fold size={19} strokeWidth={2} aria-hidden="true" />
+              {folded ? <span>{t("Show the controls")}</span> : null}
             </button>
           </section>
           {drawer ? (
@@ -315,7 +319,7 @@ export function Lab() {
             {PARTS[state.tool].panel}
             {refused ? <p className="hint panel-note">This browser does not let the site keep anything. Copy a link or export your work before you leave.</p> : null}
           </section>
-          <Corner history={history} onCopy={copyCode} onShare={share} />
+          <Corner history={history} onCopy={() => void copyCode()} onShare={share} />
           {intake.field}
         </div>
       </StrokeProvider>

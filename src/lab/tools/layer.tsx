@@ -103,7 +103,8 @@ export function BlendGroup({ layer, onChange }: { layer: GradientLayer; onChange
       ) : (
         <Segmented label="Colour space" value={layer.space} options={SPACES.map((value) => ({ value, label: <span translate="no">{SPACE_NAMES[value]}</span> }))} onChange={(space) => set({ space })} />
       )}
-      {layer.smooth || layer.space === "oklch" ? <Choice label="Hue direction" value={layer.hue} options={HUES} onChange={(hue) => set({ hue })} /> : null}
+      {/* Only a mixture by hue can go around the colour wheel in two ways. */}
+      {!layer.smooth && layer.space === "oklch" ? <Choice label="Hue direction" value={layer.hue} options={HUES} onChange={(hue) => set({ hue })} /> : null}
     </Group>
   );
 }

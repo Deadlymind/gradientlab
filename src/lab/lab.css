@@ -163,7 +163,6 @@
   top: 50%;
   width: max-content;
   max-width: 94%;
-  padding: 0.12em 0.06em;
   line-height: 1.1;
   text-align: center;
   text-wrap: balance;
@@ -253,6 +252,17 @@
   margin-top: -30px;
   border-radius: 16px 0 0 16px;
   background: var(--plate);
+}
+.lab[data-folded] .fold {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: auto;
+  height: 48px;
+  margin-top: -24px;
+  padding-inline: 16px;
+  font-size: 15px;
+  font-weight: 600;
 }
 [dir="rtl"] .fold {
   right: auto;
@@ -926,6 +936,7 @@
   position: relative;
 }
 .ruler-line {
+  container-type: inline-size;
   margin-inline: 20px;
 }
 .ruler-strip {
@@ -959,6 +970,10 @@
   background: linear-gradient(var(--paint), var(--paint)), repeating-conic-gradient(#ffffff 0 25%, #c9c2da 0 50%) 0 0 / 10px 10px;
   cursor: grab;
   touch-action: none;
+}
+/* Two stops in one place make a hard edge. Each then shows the side it paints, so that both can be taken. */
+.stop:not(:active) {
+  clip-path: inset(-24px calc(50% - var(--to-px, var(--to, 9) * 100cqw)) -24px calc(50% + var(--from-px, var(--from, 9) * -100cqw)));
 }
 /* A larger place to take it by, and a mark down to the scale. */
 .stop::before {
@@ -1837,6 +1852,29 @@ p.btn-long {
 }
 /* Most languages have a longer word for one of the tools than fits into a sixth of a phone, and so has English on a small one. */
 @media (max-width: 639px) {
+  /* A finger cannot ask a drawing what it means. */
+  .ruler-fields .ops {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 2px 4px;
+  }
+  .ruler-fields .ops .op {
+    justify-content: flex-start;
+    width: auto;
+    padding: 4px 6px;
+    font-size: 14px;
+    text-align: start;
+  }
+  .ruler-fields .ops .op span {
+    position: static;
+    width: auto;
+    height: auto;
+    overflow: visible;
+    clip-path: none;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    hyphens: auto;
+  }
   html:not([lang="en"]) .tool-list {
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
@@ -1868,6 +1906,9 @@ p.btn-long {
 }
 @media (max-width: 359px) {
   .ruler-fields {
+    grid-template-columns: 1fr 1fr;
+  }
+  .ruler-fields .ops {
     grid-template-columns: 1fr 1fr;
   }
   .ruler-fields .colour {

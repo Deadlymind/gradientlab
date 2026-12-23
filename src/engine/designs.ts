@@ -53,6 +53,9 @@ export const FONT_STACKS: Record<TextDesign["font"], string> = {
   mono: "ui-monospace, 'SF Mono', Consolas, monospace",
 };
 
+/** `background-clip: text` paints nothing outside the box, so a gradient needs room around tall, deep and leaning letters. */
+export const TEXT_ROOM = "0.2em 0.12em";
+
 export function makeTextShadow(partial: Partial<TextShadowLayer> = {}): TextShadowLayer {
   return { id: uid(), x: 0, y: 4, blur: 12, color: "#000000", alpha: 0.35, ...partial };
 }

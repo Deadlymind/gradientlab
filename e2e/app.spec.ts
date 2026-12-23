@@ -3,26 +3,10 @@ import { readdirSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import AxeBuilder from "@axe-core/playwright";
 import { type Download, type Locator, type Page, expect, test } from "@playwright/test";
+import { TOOLS, addressOf, clipboard, copied, light, open, paintOf, tool } from "./lab";
 import { png } from "./samples";
 import { overflow, settle, shoot, sizes, watch } from "./site";
 
-const TOOLS = ["Gradient", "Mesh", "Box shadow", "Text", "Glass", "Shape"] as const;
-
-const open = async (page: Page, address = "/lab/") => {
-  await page.goto(address);
-  await settle(page);
-};
-const light = (page: Page) => page.locator('.stage [data-preview]').first();
-const paintOf = (part: Locator) => part.evaluate((one) => getComputedStyle(one).backgroundImage);
-const clipboard = (page: Page) => page.evaluate(() => navigator.clipboard.readText());
-const tool = (page: Page, name: (typeof TOOLS)[number]) => page.getByRole("radio", { name, exact: true }).check();
-/** The code as somebody would paste it. */
-const copied = async (page: Page, button = "Copy CSS"): Promise<string> => {
-  await page.evaluate(() => navigator.clipboard.writeText(""));
-  await page.getByRole("button", { name: button, exact: true }).click();
-  await expect.poll(() => clipboard(page)).not.toBe("");
-  return clipboard(page);
-};
 const drag = async (page: Page, part: Locator, dx: number, dy: number) => {
   const box = await part.boundingBox();
   if (!box) throw new Error("Nothing to drag");
@@ -125,7 +109,7 @@ test("the stops: add, move, type, swap, reverse, mirror, space, remove", async (
   await open(page, `/lab/`);
   const stops = page.locator(".stop");
   await expect(stops).toHaveCount(3);
-  const strip = page.getByRole("button", { name: "Click to add a colour stop" });
+  const strip = page.locator(".ruler-strip");
   const box = await strip.boundingBox();
   await strip.click({ position: { x: (box?.width ?? 0) * 0.25, y: 20 } });
   await expect(stops).toHaveCount(4);
@@ -168,6 +152,49 @@ test("the stops: add, move, type, swap, reverse, mirror, space, remove", async (
   await ops.getByRole("button", { name: "Mirror" }).click();
   expect(await copied(page)).toContain("#00c2ff 0%, #b6ff3c 25%, #5b2bff 50%, #b6ff3c 75%, #00c2ff 100%");
 });
+
+for (const by of ["mouse", "finger"] as const) {
+  test.describe(`with a ${by}`, () => {
+    test.use({ hasTouch: by === "finger" });
+    test("stops that lie in one place can all be taken", async ({ page }) => {
+      const chosen = page.locator(".ruler-fields .colour-text");
+      const lay = async (...colours: string[]) => {
+        const stops = [["#ff0000", 0], ...colours.map((color) => [color, 50]), ["#0000ff", 100]].map(([color, pos], i) => ({ id: `s${i}`, color, pos, alpha: 1 }));
+        await open(page, addressOf("gradient", { layers: [{ id: "one", type: "linear", angle: 90, stops }] }));
+        const [line, stop] = [await page.locator(".ruler-line").boundingBox(), await page.locator(".stop").first().boundingBox()];
+        if (!line || !stop) throw new Error("No line");
+        const [x, y] = [line.x + line.width / 2, stop.y + stop.height / 2];
+        return { x, y, press: (dx: number) => (by === "finger" ? page.touchscreen.tap(x + dx, y) : page.mouse.click(x + dx, y)) };
+      };
+      // A hard edge: every side of it takes the stop that paints this side.
+      const { press, x, y } = await lay("#ff8800", "#00aa55");
+      if (by === "mouse") await shoot(page, "lab-hard-edge");
+      await press(-8);
+      await expect(chosen).toHaveValue("#ff8800");
+      await press(8);
+      await expect(chosen).toHaveValue("#00aa55");
+      // Pressed again in the same spot, the other one comes, and then this one again.
+      await press(8);
+      await expect(chosen).toHaveValue("#ff8800");
+      await press(8);
+      await expect(chosen).toHaveValue("#00aa55");
+      await expect(page.locator(".stop")).toHaveCount(4);
+      if (by === "mouse") {
+        await page.mouse.move(x + 8, y);
+        await page.mouse.down();
+        await page.mouse.move(x + 60, y, { steps: 5 });
+        await page.mouse.up();
+        expect(await copied(page)).toMatch(/#ff8800 50%, #00aa55 5[1-9][\d.]*%/);
+      }
+
+      const three = await lay("#ff8800", "#ffffff", "#00aa55");
+      for (const [dx, colour] of [[-12, "#ff8800"], [0, "#ffffff"], [12, "#00aa55"]] as const) {
+        await three.press(dx);
+        await expect(chosen).toHaveValue(colour);
+      }
+    });
+  });
+}
 
 test("a mesh: lamps by mouse and by keyboard, added, chosen and removed", async ({ page }) => {
   await open(page, "/lab/?tool=mesh");
@@ -290,6 +317,32 @@ test("photos that were turned, that are very large, and that are none", async ({
   expect(await copied(page)).toBe(before);
 });
 
+test("a picture with little to see, a tiny one, and one with two flat colours", async ({ page }) => {
+  await open(page);
+  const shown = page.locator(".plate img").first();
+  let last: string | null = null;
+  const read = async (width: number, height: number, paint: (x: number, y: number) => [number, number, number, number]) => {
+    await page.locator('input[type="file"]').setInputFiles({ name: "small.png", mimeType: "image/png", buffer: png(width, height, paint).buffer });
+    await expect.poll(() => shown.getAttribute("src")).not.toBe(last);
+    last = await shown.getAttribute("src");
+    await page.getByRole("button", { name: /Use the gradient/ }).click();
+    const css = await copied(page);
+    expect(css).not.toMatch(/nan/i);
+    return [...css.matchAll(/#([0-9a-f]{6}) ([\d.]+)%/g)].map(([, hex, pos]) => ({ rgb: [0, 2, 4].map((at) => Number.parseInt(hex.slice(at, at + 2), 16)), pos: Number(pos) }));
+  };
+  // Only a strip at the lower end can be seen, so only its colour is in the picture.
+  for (const { rgb } of await read(160, 100, (_, y) => (y > 96 ? [255, 90, 0, 255] : [0, 0, 0, 0]))) near(rgb, [255, 90, 0], 12);
+  // Red above blue, one pixel each.
+  const dots = await read(1, 2, (_, y) => (y ? [0, 0, 255, 255] : [255, 0, 0, 255]));
+  near(dots[0].rgb, [255, 0, 0], 25);
+  near(dots[dots.length - 1].rgb, [0, 0, 255], 25);
+  const flat = await read(200, 200, (x) => (x < 100 ? [20, 90, 200, 255] : [250, 200, 40, 255]));
+  near(flat[0].rgb, [20, 90, 200], 25);
+  near(flat[flat.length - 1].rgb, [250, 200, 40], 25);
+  // The edge between them stays an edge.
+  expect(Math.min(...flat.slice(1).map(({ pos }, i) => pos - flat[i].pos))).toBeLessThan(6);
+});
+
 test.describe("without a connection", () => {
   test.use({ serviceWorkers: "allow" });
   test("the lab still reads a picture, draws a PNG and opens every tool", async ({ page, context }) => {
@@ -397,7 +450,7 @@ test("a shape leaves as a picture with nothing around it", async ({ page }) => {
   expect([width, height]).toEqual([120, 60]);
   expect(colours.map((colour) => colour[3])).toEqual([0, 0, 255, 0, 255, 0]);
   const [drawing] = await Promise.all([page.waitForEvent("download"), page.getByRole("button", { name: "Download SVG" }).click()]);
-  expect(await readFile(await drawing.path(), "utf8")).toContain('<clipPath id="shape"><path d="M60 0L120 30L60 60L0 30Z"/></clipPath>');
+  expect(await readFile(await drawing.path(), "utf8")).toMatch(/<clipPath id="shape-\w+"><path d="M60 0L120 30L60 60L0 30Z"\/><\/clipPath>/);
 
   // Text can only be drawn by a browser. The button says so.
   await tool(page, "Text");
@@ -524,6 +577,41 @@ test("the lab reads its own code back, and says what a long file or a foreign ru
   expect(await copied(page)).toContain("linear-gradient(90deg, #ff0000 0%, #0000ff 100%)");
 });
 
+test("the lab reads the Tailwind classes that it wrote", async ({ page }) => {
+  await open(page, "/lab/?preset=Dusk");
+  const format = page.getByRole("combobox", { name: "Code format" });
+  const css = await copied(page);
+  await format.selectOption("tailwind");
+  const classes = await copied(page, "Copy Tailwind");
+  expect(classes).toMatch(/^bg-\[linear-gradient\(/);
+  await format.selectOption("css");
+  await page.getByRole("button", { name: "Random", exact: true }).click();
+  expect(await copied(page)).not.toBe(css);
+  await page.getByRole("button", { name: "Paste CSS" }).click();
+  await page.getByRole("textbox", { name: "CSS to parse" }).fill(classes);
+  await page.getByRole("button", { name: "Edit this CSS" }).click();
+  expect(await copied(page)).toBe(css);
+});
+
+test("the message names what a form has to leave out", async ({ page }) => {
+  const stops = [{ id: "a", color: "#5b2bff", alpha: 1, pos: 0 }, { id: "b", color: "#ff3d8b", alpha: 1, pos: 100 }];
+  await open(page, addressOf("gradient", { layers: [{ id: "one", type: "linear", angle: 90, stops }], grain: { amount: 30, size: 1 }, motion: { on: true, seconds: 4, to: { one: { angle: 200 } } } }));
+  const format = page.getByRole("combobox", { name: "Code format" });
+  const message = page.locator(".k-toast", { hasText: "copied" });
+  // The CSS holds all of it, so there is nothing to say.
+  expect(await copied(page)).toContain("feTurbulence");
+  await expect(message).toContainText("CSS copied");
+  await expect(message).not.toContainText("still design");
+  for (const [value, button, says] of [["tailwind", "Copy Tailwind", "still design without its grain"], ["vars", "Copy variables", "This is the still design"], ["svg", "Copy SVG", "This is the still design"]] as const) {
+    await format.selectOption(value);
+    expect(await copied(page, button)).not.toContain("@keyframes");
+    await expect(message).toContainText(says);
+  }
+  await page.getByRole("button", { name: "Code", exact: true }).click();
+  await format.selectOption("tailwind");
+  await expect(page.locator(".plate")).toContainText("still design without its grain");
+});
+
 test("a link carries the design past the server, and old links still open", async ({ page, context }) => {
   await open(page, "/lab/?preset=Peach%20Fizz");
   await expect.poll(() => paintOf(light(page))).toContain("rgb(255, 236, 210)");
@@ -593,6 +681,93 @@ test("the text check measures the headline and can make it readable", async ({ p
   await expect(page.getByRole("button", { name: "Redo" })).toBeEnabled();
 });
 
+test("a text colour that lets the light through is measured as it is seen", async ({ page }) => {
+  const stops = [0, 100].map((pos) => ({ id: `s${pos}`, color: "#5b2bff", alpha: 1, pos }));
+  await open(page, addressOf("gradient", { layers: [{ id: "one", type: "linear", angle: 90, stops }] }));
+  const group = page.locator(".group", { hasText: "Text check" });
+  await group.locator("summary").click();
+  await page.getByRole("switch", { name: "Lay a headline over it" }).click();
+  await page.getByRole("radio", { name: "My own" }).check();
+  const colour = group.locator(".colour-text").first();
+  // Worked out by hand: 6.49 for white, and 3.21 for #bdaaff, which is white at 60 % on #5b2bff.
+  await colour.fill("#ffffff");
+  await expect(page.locator(".verdict")).toContainText("6.4:1");
+  await colour.fill("rgb(255 255 255 / 60%)");
+  await colour.blur();
+  await expect(page.locator(".verdict")).toContainText("3.2:1");
+  await expect(page.locator(".headline")).toHaveCSS("color", "rgba(255, 255, 255, 0.6)");
+  await expect(group.getByRole("slider", { name: "Opacity" })).toHaveValue("60");
+  await shoot(page, "lab-check-opacity");
+  await group.getByRole("slider", { name: "Opacity" }).fill("100");
+  await expect(page.locator(".verdict")).toContainText("6.4:1");
+});
+
+for (const size of ["desktop", "phone"] as const) {
+  test(`the controls go, and the way back is written on it, on a ${size}`, async ({ page }) => {
+    await page.setViewportSize(sizes[size]);
+    await open(page);
+    const panel = page.locator(".panel");
+    const back = page.getByRole("button", { name: "Show the controls" });
+    await page.getByRole("button", { name: "Hide the controls" }).click();
+    await expect(panel).toBeHidden();
+    await expect(back).toHaveText("Show the controls");
+    await expect(back).toBeInViewport({ ratio: 1 });
+    expect(await overflow(page)).toEqual([]);
+    await shoot(page, `lab-folded-${size}`);
+    await back.click();
+    await expect(panel).toBeVisible();
+    // The same by the keyboard, where it can happen by accident.
+    await page.keyboard.press("h");
+    await expect(panel).toBeHidden();
+    await expect(back).toBeInViewport({ ratio: 1 });
+    await page.keyboard.press("h");
+    await expect(panel).toBeVisible();
+    if (size === "phone") {
+      await inLanguage(page, "/lab/", "de");
+      await page.locator(".fold").click();
+      await expect(page.locator(".fold span")).toBeVisible();
+      expect([...(await overflow(page)), ...(await brokenWords(page, ".fold"))]).toEqual([]);
+      await shoot(page, "lab-folded-de-phone");
+    }
+  });
+}
+
+test("on a phone the design stays in sight while a value is changed", async ({ page }) => {
+  await page.setViewportSize(sizes.phone);
+  await open(page);
+  const found: string[] = [];
+  for (const [name, setting] of [["Grain", "Amount"], ["Text check", "Veil"], ["Motion", "Seconds"]] as const) {
+    const group = page.locator(".group", { has: page.locator("summary", { hasText: name }) });
+    await group.locator("summary").click();
+    if (name === "Text check") await page.getByRole("switch", { name: "Lay a headline over it" }).click();
+    if (name === "Motion") await page.getByRole("switch", { name: "Move between two states" }).click();
+    const field = group.getByRole("slider", { name: setting, exact: true });
+    await field.scrollIntoViewIfNeeded();
+    await field.focus();
+    await page.keyboard.press("ArrowRight");
+    await page.waitForTimeout(200);
+    const [stage, value] = [await page.locator(".stage").boundingBox(), await field.boundingBox()];
+    if (!stage || !value) throw new Error("Nothing to see");
+    // The upper third of the screen at least shows the light, and the value is not behind it.
+    if (stage.y < -1 || stage.y + stage.height < sizes.phone.height / 3) found.push(`${setting}: the stage reaches from ${stage.y} to ${stage.y + stage.height}`);
+    if (value.y < stage.y + stage.height) found.push(`${setting} lies under the stage`);
+    await shoot(page, `lab-change-${setting.toLowerCase()}-phone`);
+  }
+  expect(found).toEqual([]);
+});
+
+test("the words on the glass can be read on every backdrop", async ({ page }) => {
+  await open(page, "/lab/?tool=glass");
+  const card = page.locator(".glass-card");
+  await expect(card).toHaveCSS("color", "rgb(255, 255, 255)");
+  // Nearly white behind it.
+  await page.getByRole("button", { name: "Shapes", exact: true }).click();
+  await expect(card).toHaveCSS("color", "rgb(15, 23, 42)");
+  await shoot(page, "lab-glass-shapes");
+  await page.getByRole("button", { name: "Sunset", exact: true }).click();
+  await expect(card).toHaveCSS("color", "rgb(255, 255, 255)");
+});
+
 test("every other tool writes what it shows", async ({ page }) => {
   await open(page);
   await tool(page, "Box shadow");
@@ -601,14 +776,17 @@ test("every other tool writes what it shows", async ({ page }) => {
   expect(shadow).toMatch(/^\.shadow \{\n {2}box-shadow:/);
   expect(await page.locator(".shadow-box").evaluate((box) => getComputedStyle(box).boxShadow)).toContain("60px");
   expect(shadow).toContain("60px");
-  await paintsTheSame(page, ["box-shadow"]);
+  await paintsTheSame(page, ["box-shadow", "border-top-left-radius"]);
 
   await tool(page, "Text");
   await page.getByRole("textbox", { name: "Sample text" }).fill("Hello");
   await expect(page.locator(".text-sample")).toHaveText("Hello");
   await page.getByRole("button", { name: "Neon" }).click();
   expect(await copied(page)).toContain("text-shadow:");
-  await paintsTheSame(page, ["color", "text-shadow"]);
+  const type = ["font-family", "font-size", "font-weight", "line-height", "letter-spacing"];
+  await paintsTheSame(page, ["color", "text-shadow", ...type]);
+  await page.getByRole("radio", { name: "Gradient", exact: true }).last().check();
+  await paintsTheSame(page, ["background-image", "background-clip", "color", "filter", "padding-top", "padding-left", ...type]);
 
   await tool(page, "Glass");
   await page.locator(".bar").getByRole("spinbutton", { name: "Backdrop blur" }).fill("30");

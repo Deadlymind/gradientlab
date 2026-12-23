@@ -33,7 +33,7 @@ export function Wall() {
   const gel = GELS[now];
   const best = useMemo(() => {
     const { layers, base } = gel.read();
-    return mostReadable(["#1b1430", "#ffffff"], coloursBelow(layers, base, measured.width, measured.height, measured.area, 48, 16));
+    return mostReadable(["#1b1430", "#ffffff"], coloursBelow({ layers, base }, measured.width, measured.height, measured.area));
   }, [gel, measured]);
 
   const light = (index: number, target: HTMLElement) => {
@@ -50,13 +50,8 @@ export function Wall() {
         {t(gel.name)}
       </p>
       <div className="wall-plate">
-        <div className="wall-words">
-          <h2>Or start from one of these</h2>
-          <p>{t("Point at one or tap it, and its light fills the background. Its name turns white or ink, whichever reads better, and gets a solid ground where neither does.")}</p>
-          <Link className="btn" href={`/lab/?preset=${encodeURIComponent(gel.name)}`}>
-            {t("Open {name} in the lab", { name: t(gel.name) })}
-          </Link>
-        </div>
+        <h2>Or start from one of these</h2>
+        <p>Point at one or tap it, and its light fills the background. Its name turns white or ink, whichever reads better, and gets a solid ground where neither can be read.</p>
         <fieldset className="wall-gels">
           <legend className="sr">Presets</legend>
           {GELS.map(({ name, paint }, index) => (
@@ -65,6 +60,9 @@ export function Wall() {
             </label>
           ))}
         </fieldset>
+        <Link className="btn" href={`/lab/?preset=${encodeURIComponent(gel.name)}`}>
+          {t("Open {name} in the lab", { name: t(gel.name) })}
+        </Link>
       </div>
     </section>
   );

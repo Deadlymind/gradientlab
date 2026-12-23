@@ -15,7 +15,7 @@ describe("the light of the site", () => {
     let worst = Infinity;
     for (let round = 0; round < 250; round++) {
       const mesh = sceneMesh(hour, PLACES.wide.map(() => ({ x: roll() * 100, y: roll() * 100 })));
-      worst = Math.min(worst, worstContrast(SCENES[hour].text, coloursBelow(meshLayers(mesh), mesh.base, 1440, 900, undefined, 16, 10)));
+      worst = Math.min(worst, worstContrast({ color: SCENES[hour].text }, coloursBelow({ layers: meshLayers(mesh), base: mesh.base }, 1440, 900, undefined, 240)));
     }
     expect(worst).toBeGreaterThan(AA);
   });

@@ -19,7 +19,7 @@ const furthest = (a: ArrayLike<number>, b: ArrayLike<number>) => Array.from(a).r
 const pasted = (css: string) => read(css).apply(defaultState());
 
 describe("the code of the lab, pasted back", () => {
-  it.each(["css", "vars"] as const)("is the same gradient and the same mesh, from the format %s", (format) => {
+  it.each(["css", "vars", "tailwind"] as const)("is the same gradient and the same mesh, from the format %s", (format) => {
     for (const tool of ["gradient", "mesh"] as const) {
       const before: LabState = { ...defaultState(), tool };
       const css = getOutput(before)[format] ?? "";
@@ -37,7 +37,7 @@ describe("the code of the lab, pasted back", () => {
     expect(after.mesh.blobs.map(({ x, y, color, size, alpha }) => [x, y, color, size, alpha])).toEqual(before.mesh.blobs.map(({ x, y, color, size, alpha }) => [x, y, color, size, alpha]));
   });
 
-  it.each(["css", "vars"] as const)("is the same box shadow, from the format %s", (format) => {
+  it.each(["css", "vars", "tailwind"] as const)("is the same box shadow, from the format %s", (format) => {
     const before: LabState = { ...defaultState(), tool: "shadow" };
     const plain = (state: LabState) => activeShadows(state.shadow).map(({ x, y, blur, spread, color, alpha, inset }) => ({ x, y, blur, spread, color, alpha, inset }));
     expect(plain(pasted(getOutput(before)[format] ?? ""))).toEqual(plain(before));
@@ -51,6 +51,32 @@ describe("the code of the lab, pasted back", () => {
     expect(css).toContain("@keyframes");
     expect(read(css).warnings).toEqual([expect.stringContaining("animation")]);
     expect(activeLayer(pasted(css).gradient).angle).toBe(before.gradient.layers[0].angle);
+  });
+});
+
+describe("Tailwind classes", () => {
+  const ends = (css: string) => activeLayer(pasted(css).gradient).stops.map((stop) => stop.color);
+
+  it("are read out of the markup around them", () => {
+    expect(ends('<div class="p-4 bg-[linear-gradient(90deg,#ff0000_0%,#0000ff_100%)] rounded-xl">')).toEqual(["#ff0000", "#0000ff"]);
+    expect(read('<div className="shadow-[0_4px_12px_-2px_rgba(0,0,0,0.2)]">')).toMatchObject({ kind: "box", warnings: [] });
+    expect(pasted("shadow-[0_4px_12px_-2px_rgba(0,0,0,0.2)]").shadow.layers).toMatchObject([{ x: 0, y: 4, blur: 12, spread: -2, alpha: 0.2 }]);
+    expect(read("[text-shadow:1px_2px_3px_#ff0000]")).toMatchObject({ kind: "text", count: 1 });
+  });
+
+  it("count as they are without a pointer over them, if they say so", () => {
+    expect(ends("bg-[linear-gradient(90deg,#ff0000,#0000ff)] hover:bg-[linear-gradient(90deg,#00ff00,#ffff00)]")).toEqual(["#ff0000", "#0000ff"]);
+    expect(ends("hover:bg-[linear-gradient(90deg,#00ff00,#ffff00)]")).toEqual(["#00ff00", "#ffff00"]);
+  });
+
+  it("say what is left out, as CSS does", () => {
+    const state: LabState = { ...defaultState(), tool: "text" };
+    expect(read(getOutput(state).tailwind).warnings).toEqual(read(getOutput(state).css).warnings);
+  });
+
+  it("leave every other text alone", () => {
+    expect(ends('.a[data-x="1"] { background: linear-gradient(90deg, #ff0000, #0000ff) }')).toEqual(["#ff0000", "#0000ff"]);
+    expect("error" in readCss("bg-red-500 shadow-lg")).toBe(true);
   });
 });
 

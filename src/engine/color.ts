@@ -227,8 +227,16 @@ export function chroma(hex: string): number {
 
 // --- Contrast -----------------------------------------------------------------------------
 
+/** The light of a channel in steps of a sixteenth. What lies between two steps runs in a straight line. */
+const LINEAR = Float64Array.from({ length: 255 * 16 + 2 }, (_, i) => toLinear(i / 16 / 255));
+const linear = (c: number): number => {
+  const at = Math.floor(c * 16);
+  return LINEAR[at] + (LINEAR[at + 1] - LINEAR[at]) * (c * 16 - at);
+};
+
+/** How much light a colour gives, 0 to 1. Red, green and blue run from 0 to 255. */
 export function luminance(r: number, g: number, b: number): number {
-  return 0.2126 * toLinear(r / 255) + 0.7152 * toLinear(g / 255) + 0.0722 * toLinear(b / 255);
+  return 0.2126 * linear(r) + 0.7152 * linear(g) + 0.0722 * linear(b);
 }
 
 export function contrastRatio(l1: number, l2: number): number {

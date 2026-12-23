@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import { Onest, Red_Hat_Display, Red_Hat_Mono, Red_Hat_Text } from "next/font/google";
+import { DesignArrives } from "@/design/arrive";
 import { Arrive } from "@/kit/Arrive";
 import { SCENE_CSS } from "@/light/scene";
 import { LanguageRuntime } from "./language";
@@ -33,6 +34,9 @@ export const viewport: Viewport = {
 export default function Layout({ children }: LayoutProps<"/">) {
   return (
     <html lang="en" className={`${display.variable} ${text.variable} ${mono.variable} ${onest.variable}`} suppressHydrationWarning>
+      <head>
+        <DesignArrives here="new" />
+      </head>
       <body>
         <style dangerouslySetInnerHTML={{ __html: SCENE_CSS }} />
         <Arrive />

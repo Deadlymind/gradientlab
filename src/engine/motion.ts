@@ -5,8 +5,6 @@ import { type Motion, type MotionEase, type Moved, finishCss } from "./finish";
 import { type GradientDesign, type GradientLayer, type GradientStop, colorAt, layerCss, outputSpace, outputStops, placeOf, unitOf } from "./gradient";
 
 export type Side = "start" | "end";
-/** Where to look when a movement is judged: at both ends and in between. */
-export const MOMENTS = [0, 0.25, 0.5, 0.75, 1] as const;
 
 const LAYER_KEYS = ["angle", "x", "y"] as const;
 const STOP_KEYS = ["color", "alpha", "pos"] as const;

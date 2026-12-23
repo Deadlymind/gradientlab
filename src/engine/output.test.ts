@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { hexToRgb } from "./color";
+import { TEXT_ROOM } from "./designs";
 import { gradientCss, layersCss, makeGradient, makeLayer, makeStop, visibleLayers } from "./gradient";
 import { getOutput } from "./output";
 import { parseGradient, parseShadows } from "./parse";
@@ -42,14 +43,16 @@ describe("the code of a gradient", () => {
 
   it("puts grain and veil on top, in every format that can hold them", () => {
     const gradient = makeGradient([makeLayer({ stops: [makeStop("#ff0000", 0), makeStop("#0000ff", 100)] })], { grain: { amount: 20, size: 1 }, veil: { color: "#000000", alpha: 0.3 } });
-    const { css, vars, tailwind, svg, notes } = getOutput({ ...state, tool: "gradient", gradient });
+    const { css, vars, tailwind, svg, lacks } = getOutput({ ...state, tool: "gradient", gradient });
     expect(css.indexOf("data:image/svg+xml")).toBeLessThan(css.indexOf("rgba(0, 0, 0, 0.3)"));
     expect(css.indexOf("rgba(0, 0, 0, 0.3)")).toBeLessThan(css.indexOf("#ff0000"));
     expect(vars).toContain("background: var(--gradient-grain), var(--gradient-veil), var(--gradient);");
     expect(tailwind).not.toContain("data:");
-    expect(notes.tailwind).toContain("left out");
+    expect(lacks.tailwind).toContain("left out");
+    expect([lacks.css, lacks.vars, lacks.svg]).toEqual([undefined, undefined, undefined]);
     expect(svg).toContain('fill-opacity="0.3"');
-    expect(svg).toContain('filter="url(#grain)"');
+    const [, filter] = /<filter id="([^"]+)"/.exec(svg ?? "") ?? [];
+    expect(svg).toContain(`filter="url(#${filter})"`);
     // Inside url("…") a bare percent sign or hash would end the picture.
     const inside = /url\("data:image\/svg\+xml,([^"]*)"\)/.exec(gradientCss(gradient))?.[1] ?? "";
     expect(inside).not.toMatch(/%(?![0-9A-F]{2})|#|</);
@@ -58,15 +61,78 @@ describe("the code of a gradient", () => {
 
   it("says that nothing moves yet, and writes keyframes once something does", () => {
     const on = { ...state.gradient, motion: { ...state.gradient.motion, on: true } };
-    expect(getOutput({ ...state, gradient: on }).notes.css).toContain("Start and end are the same");
+    expect(getOutput({ ...state, gradient: on }).notes.css?.join(" ")).toContain("Start and end are the same");
+    expect(getOutput({ ...state, gradient: on }).lacks).toEqual({});
     const moving = { ...on, motion: { ...on.motion, to: { [on.layers[0].id]: { angle: 300 } } } };
     expect(getOutput({ ...state, gradient: moving }).css).toContain("@keyframes gradient-moves");
+  });
+
+  it("names what a format cannot hold", () => {
+    const moving = { ...state.gradient, motion: { ...state.gradient.motion, on: true, to: { [state.gradient.layers[0].id]: { angle: 300 } } } };
+    const { lacks } = getOutput({ ...state, gradient: moving });
+    for (const format of ["vars", "tailwind", "svg"] as const) expect(lacks[format], format).toContain("The movement is only part of the CSS");
+    expect(lacks.css).toBeUndefined();
+    expect(getOutput({ ...state, gradient: { ...moving, grain: { amount: 20, size: 1 } } }).lacks.tailwind).toContain("the movement and the grain");
+    expect(getOutput({ ...state, tool: "glass", glass: { ...state.glass, noise: 0.2 } }).lacks.tailwind).toContain("noise");
+    expect(getOutput({ ...state, tool: "glass", glass: { ...state.glass, noise: 0 } }).lacks.tailwind).toBeUndefined();
+  });
+
+  it("gives every drawing names of its own, so that two of them can stand in one page", () => {
+    const names = (code: string | null) => [...(code ?? "").matchAll(/ id="([^"]+)"/g)].map(([, name]) => name);
+    const drawing = (name: string) => getOutput({ ...state, gradient: { ...presetDesign(GRADIENT_PRESETS.find((one) => one.name === name) ?? GRADIENT_PRESETS[0]), grain: { amount: 20, size: 1 } } }).svg;
+    const [one, other] = [drawing("Ultraviolet"), drawing("Mango")];
+    expect(names(one)).toHaveLength(2);
+    expect(names(one).filter((name) => names(other).includes(name))).toEqual([]);
+    for (const code of [one, other]) expect([...(code ?? "").matchAll(/url\(#([^)]+)\)/g)].map(([, name]) => name).sort()).toEqual(names(code).sort());
+    // The same design gives the same code.
+    expect(drawing("Mango")).toBe(other);
+  });
+
+  it("is no picture at all once every layer is hidden", () => {
+    const hidden = { ...state.gradient, layers: state.gradient.layers.map((layer) => ({ ...layer, visible: false })) };
+    expect(getOutput({ ...state, gradient: hidden })).toMatchObject({ tailwind: "bg-none", svg: null });
   });
 
   it("has no SVG for a conic gradient and says why", () => {
     const { svg, notes } = getOutput({ ...state, gradient: presetDesign(GRADIENT_PRESETS.find(({ name }) => name === "Pie Chart") ?? GRADIENT_PRESETS[0]) });
     expect(svg).toBeNull();
-    expect(notes.svg).toContain("Conic");
+    expect(notes.svg?.join(" ")).toContain("Conic");
+  });
+});
+
+describe("the code of a text", () => {
+  const text = { ...state.text, font: "serif" as const, fontSize: 64, weight: 700, letterSpacing: -2 };
+
+  it("has the letters as they stand on the stage, in every format", () => {
+    for (const gradientOn of [true, false]) {
+      const { css, vars, tailwind } = getOutput({ ...state, tool: "text", text: { ...text, gradientOn } });
+      for (const code of [css, vars]) {
+        expect(code).toContain("font: 700 64px/1.1 Georgia, 'Times New Roman', serif;");
+        expect(code).toContain("letter-spacing: -2px;");
+      }
+      for (const one of ["[font:700_64px/1.1_Georgia,'Times_New_Roman',serif]", "tracking-[-2px]"]) expect(tailwind.split(" ")).toContain(one);
+    }
+  });
+
+  it("leaves room for the ends of the letters, because nothing is painted outside the box", () => {
+    const { css, vars, tailwind } = getOutput({ ...state, tool: "text", text: { ...text, gradientOn: true } });
+    for (const code of [css, vars]) expect(code).toContain(`padding: ${TEXT_ROOM};`);
+    // The largest overhang of Georgia, Times, Segoe UI, Consolas and Arial at this line height, measured in their files.
+    const [above, beside] = TEXT_ROOM.split(" ").map(parseFloat);
+    expect(above).toBeGreaterThan(0.16);
+    expect(beside).toBeGreaterThan(0.117);
+    for (const one of [`px-[${beside}em]`, `py-[${above}em]`, "w-fit", "bg-clip-text", "text-transparent"]) expect(tailwind.split(" ")).toContain(one);
+    expect(getOutput({ ...state, tool: "text", text: { ...text, gradientOn: false } }).css).not.toContain("padding");
+  });
+});
+
+describe("the code of a shadow", () => {
+  it("has the corners of the box, because the shadow has them too", () => {
+    const { css, vars, tailwind } = getOutput({ ...state, tool: "shadow", shadow: { ...state.shadow, radius: 18 } });
+    for (const code of [css, vars]) expect(code).toMatch(/\.shadow \{\n {2}box-shadow:[^}]+;\n {2}border-radius: 18px;\n\}$/);
+    expect(tailwind).toMatch(/^shadow-\[\S+\] rounded-\[18px\]$/);
+    expect(getOutput({ ...state, tool: "shadow", shadow: { ...state.shadow, radius: 0 } }).css).not.toContain("radius");
+    expect(parseShadows(css)?.warnings).toEqual([]);
   });
 });
 

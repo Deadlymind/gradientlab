@@ -42,7 +42,9 @@ describe("the outline of a shape", () => {
 
   it("cuts a gradient out in an SVG", () => {
     const svg = layersToSvg(defaultState().gradient.layers, 200, 100, { clip: "M0 0H10V10Z" });
-    expect(svg).toContain('<clipPath id="shape"><path d="M0 0H10V10Z"/></clipPath>');
-    expect(svg).toMatch(/<g clip-path="url\(#shape\)">\s+<rect[^>]+fill="url\(#g1\)"\/>\s+<\/g>\n<\/svg>$/);
+    // Every name ends in a mark of the drawing, so that two of them can stand in one page.
+    const mark = /id="shape-(\w+)"/.exec(svg ?? "")?.[1];
+    expect(svg).toContain(`<clipPath id="shape-${mark}"><path d="M0 0H10V10Z"/></clipPath>`);
+    expect(svg?.replaceAll(`-${mark}`, "")).toMatch(/<g clip-path="url\(#shape\)">\s+<rect[^>]+fill="url\(#g1\)"\/>\s+<\/g>\n<\/svg>$/);
   });
 });

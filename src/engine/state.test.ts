@@ -31,6 +31,27 @@ describe("the state of the lab", () => {
     expect(evil?.tool === "mesh" && evil.data.blobs).toHaveLength(12);
   });
 
+  it("lets a movement flash no more than people can bear, also when a link asks for more", () => {
+    const seconds = (value: unknown) => {
+      const opened = cleanToolData("gradient", { layers: [], motion: { on: true, loop: "again", seconds: value } });
+      return opened?.tool === "gradient" && opened.data.motion.seconds;
+    };
+    // From the start again every 0.2 seconds are five flashes a second. WCAG allows three.
+    expect([0.2, 0, -4, 0.5, 6.5, 500].map(seconds)).toEqual([0.5, 0.5, 0.5, 0.5, 6.5, 120]);
+  });
+
+  it("keeps the opacity of a text colour of one's own, and only of that", () => {
+    const alpha = (check: unknown) => {
+      const { check: found } = cleanState({ check });
+      return [found.color, found.alpha];
+    };
+    expect(alpha({ color: "#FFFFFF", alpha: 0.6 })).toEqual(["#ffffff", 0.6]);
+    expect(alpha({ color: "#ffffff" })).toEqual(["#ffffff", 1]);
+    expect(alpha({ color: "#ffffff", alpha: -3 })).toEqual(["#ffffff", 0]);
+    expect(alpha({ color: "auto", alpha: 0.6 })).toEqual(["auto", 1]);
+    expect(alpha({ color: "url(//x)", alpha: 0.6 })).toEqual(["auto", 1]);
+  });
+
   it("takes over what the old lab kept in this browser", () => {
     const store = (entries: Record<string, string>) => ({ getItem: (key: string) => entries[key] ?? null });
     expect(readOldState(store({}))).toBeNull();

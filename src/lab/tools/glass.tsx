@@ -1,12 +1,14 @@
 "use client";
-import { type CSSProperties, type PointerEvent, useRef, useState } from "react";
-import { hexToRgb, luminance } from "@/engine/color";
+import { type PointerEvent, useMemo, useRef, useState } from "react";
+import { type Area, type Light, coloursBelow, mostReadable, worstContrast } from "@/engine/contrast";
 import { BACKDROPS, type Backdrop, type GlassDesign, glassParts } from "@/engine/designs";
-import { gradientCss } from "@/engine/gradient";
+import { type GradientDesign, gradientCss, visibleLayers } from "@/engine/gradient";
+import { parseGradient } from "@/engine/parse";
 import { t } from "@/i18n";
 import { Lamp } from "@/ui/Lamp";
 import { ColorField, Slider, Toggle } from "@/ui/fields";
 import { clamp } from "@/ui/number";
+import { useBelow } from "@/ui/use-below";
 import { useLocale } from "@/use-locale";
 import { useLab } from "../context";
 import { Group, LongSlider } from "../parts";
@@ -14,7 +16,7 @@ import { Group, LongSlider } from "../parts";
 const BACKDROP_NAMES: Record<Backdrop, string> = { aurora: "Aurora", sunset: "Sunset", shapes: "Shapes", grid: "Grid", gradient: "Your gradient" };
 
 /** What can lie behind the glass. "gradient" is whatever the gradient tool shows. */
-function backdropStyle(backdrop: Backdrop, own: string): CSSProperties {
+function backdropStyle(backdrop: Backdrop, own: string): { backgroundColor?: string; backgroundImage: string } {
   switch (backdrop) {
     case "aurora":
       return {
@@ -40,6 +42,22 @@ function backdropStyle(backdrop: Backdrop, own: string): CSSProperties {
   }
 }
 
+const parsed = new Map<Backdrop, Light>();
+/** The same colours in a form that can be measured. */
+function lightOf(backdrop: Backdrop, own: GradientDesign): Light {
+  if (backdrop === "gradient") return { layers: visibleLayers(own), base: "#ffffff" };
+  const known = parsed.get(backdrop);
+  if (known) return known;
+  const { backgroundColor, backgroundImage } = backdropStyle(backdrop, "");
+  const light = { layers: parseGradient(backgroundImage)?.layers ?? [], base: backgroundColor };
+  parsed.set(backdrop, light);
+  return light;
+}
+
+/** Until the card is measured. */
+const CARD: Area = { left: 30, top: 34, width: 40, height: 24 };
+const PLACE = { x: 50, y: 34 };
+
 function useGlass() {
   const { state, change } = useLab();
   const set = (next: Partial<GlassDesign>, label?: string) => change((now) => ({ ...now, glass: { ...now.glass, ...next } }), label);
@@ -49,11 +67,21 @@ function useGlass() {
 export function GlassStage() {
   useLocale();
   const { glass, own } = useGlass();
+  const { gradient } = useLab().state;
+  const scene = useRef<HTMLDivElement>(null);
+  const card = useRef<HTMLDivElement>(null);
   // Where the middle of its upper edge lies. It is only for looking, so it is no part of the design.
-  const [place, setPlace] = useState({ x: 50, y: 34 });
+  const [place, setPlace] = useState(PLACE);
   const held = useRef<{ dx: number; dy: number } | null>(null);
   const parts = glassParts(glass);
-  const dark = glass.tintAlpha > 0.5 && luminance(...hexToRgb(glass.tint)) > 0.45;
+  // The words take the colour that reads better on what shines through, wherever the glass is moved.
+  const { area, width, height } = useBelow(scene, card, CARD);
+  const ink = useMemo(() => {
+    const below = coloursBelow(lightOf(glass.backdrop, gradient), width, height, { left: place.x - area.width / 2, top: place.y, width: area.width, height: area.height }, 400);
+    const tint = { color: glass.tint, alpha: glass.tintAlpha };
+    // White looks more like glass, so it stays as long as it can be read.
+    return worstContrast({ color: "#ffffff" }, below, tint) >= 2.5 ? "#ffffff" : mostReadable(["#ffffff", "#0f172a"], below, tint).color;
+  }, [glass.backdrop, glass.tint, glass.tintAlpha, gradient, place, area.width, area.height, width, height]);
   const down = (event: PointerEvent<HTMLDivElement>) => {
     const stage = event.currentTarget.offsetParent?.getBoundingClientRect();
     if (event.button || !stage || (event.target instanceof Element && event.target.closest("button"))) return;
@@ -66,8 +94,9 @@ export function GlassStage() {
   };
   return (
     <>
-      <div className="scene" style={backdropStyle(glass.backdrop, own)}>
+      <div ref={scene} className="scene" style={backdropStyle(glass.backdrop, own)}>
         <div
+          ref={card}
           className="glass-card"
           data-preview="glass"
           style={{
@@ -80,7 +109,7 @@ export function GlassStage() {
             border: glass.borderWidth > 0 ? parts.border : undefined,
             borderRadius: parts.radius,
             boxShadow: glass.shadow ? parts.shadow : undefined,
-            color: dark ? "#0f172a" : "#ffffff",
+            color: ink,
           }}
           onPointerDown={down}
           onPointerMove={move}
@@ -124,7 +153,7 @@ export function GlassPanel() {
             </button>
           ))}
         </div>
-        <p className="hint">The backdrop is only there to look at. It is not part of the code.</p>
+        <p className="hint">The backdrop and the words are only there to look at. They are not part of the code.</p>
       </Group>
       <Group title="Browser support">
         <p className="hint">Works in Chrome and Edge 76, Firefox 103, Safari 9 and newer. Older browsers show only the tint, so choose one on which your text stays readable.</p>

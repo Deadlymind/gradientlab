@@ -22,7 +22,7 @@ export function CodePlate() {
   // A design without an SVG form is shown as CSS, and the choice comes back with the next one that has one.
   const shown = output[format] === null ? "css" : format;
   const code = output[shown] ?? "";
-  const note = output.notes[shown] ?? USUAL_NOTES[shown];
+  const notes = [output.lacks[shown], ...(output.notes[shown] ?? []), USUAL_NOTES[shown]].filter((note) => note !== undefined);
   return (
     <Plate title="Code" className="plate-code">
       <Segmented
@@ -32,8 +32,18 @@ export function CodePlate() {
         onChange={chooseFormat}
       />
       <Code text={code} label={t("Code")} className="code-wrap" />
-      {output.svg === null && output.notes.svg ? <p className="hint">{output.notes.svg}</p> : null}
-      {note ? <p className="hint">{note}</p> : null}
+      {output.svg === null
+        ? output.notes.svg?.map((note) => (
+            <p key={note} className="hint">
+              {note}
+            </p>
+          ))
+        : null}
+      {notes.map((note) => (
+        <p key={note} className="hint">
+          {note}
+        </p>
+      ))}
     </Plate>
   );
 }

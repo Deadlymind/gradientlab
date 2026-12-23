@@ -2,7 +2,7 @@
 import { Copy, Plus, Trash2 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { formatColor } from "@/engine/color";
-import { FONT_STACKS, MAX_TEXT_SHADOWS, SAMPLE_LABEL, type TextDesign, makeTextShadow } from "@/engine/designs";
+import { FONT_STACKS, MAX_TEXT_SHADOWS, SAMPLE_LABEL, TEXT_ROOM, type TextDesign, makeTextShadow } from "@/engine/designs";
 import { type GradientLayer, layerCss, uid } from "@/engine/gradient";
 import { TEXT_SHADOW_PRESETS, textPresetShadows } from "@/engine/presets";
 import { type TextShadowLayer, dropShadowCss, textShadowCss } from "@/engine/shadow";
@@ -97,6 +97,7 @@ export function TextStage() {
           fontSize: text.fontSize,
           fontWeight: text.weight,
           letterSpacing: text.letterSpacing,
+          padding: TEXT_ROOM,
           ...(text.gradientOn
             ? { color: "transparent", backgroundImage: layerCss(text.gradient), backgroundClip: "text", WebkitBackgroundClip: "text", filter: shadows ? dropShadowCss(text.shadows) : undefined }
             : { color: text.color, textShadow: shadows ? textShadowCss(text.shadows) : undefined }),
@@ -187,6 +188,7 @@ export function TextPanel() {
         <Slider label="Weight" value={text.weight} min={100} max={900} step={100} onChange={(weight) => set({ weight }, "weight")} />
         <Slider label="Letter spacing" value={text.letterSpacing} min={-8} max={24} step={0.5} unit="px" onChange={(letterSpacing) => set({ letterSpacing }, "spacing")} />
         <ColorField label="Background colour" color={text.bg} onChange={(bg) => set({ bg }, "bg")} />
+        <p className="hint">The background is only there to look at. It is not part of the code.</p>
       </Group>
       <Group title="Fill" open value={text.gradientOn ? "Gradient" : "Colour"}>
         <Segmented

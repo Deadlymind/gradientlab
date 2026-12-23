@@ -1,11 +1,11 @@
 "use client";
 // What every part of the lab can see and change.
-import { createContext, useContext, useMemo } from "react";
-import { type Area, type Below, coloursBelow, joined, mostReadable, worstContrast } from "@/engine/contrast";
+import { createContext, useContext, useDeferredValue, useMemo } from "react";
+import { type Area, type Below, type Ink, type Light, coloursBelow, coloursWhile, mostReadable, worstContrast } from "@/engine/contrast";
 import { type MeshBlob, type MeshDesign, meshLayers } from "@/engine/designs";
 import { type Finish, type Grain, type Veil, moves } from "@/engine/finish";
 import { type GradientDesign, type GradientLayer, activeLayer, visibleLayers } from "@/engine/gradient";
-import { MOMENTS, type Side, gradientAt, gradientEnd, meshAt, meshEnd, writeGradient, writeMesh } from "@/engine/motion";
+import { type Side, gradientAt, gradientEnd, meshAt, meshEnd, writeGradient, writeMesh } from "@/engine/motion";
 import { outline } from "@/engine/outline";
 import type { LabState, ToolData, ToolId } from "@/engine/state";
 import type { Clock } from "./clock";
@@ -39,7 +39,6 @@ export type Lab = {
   peek: (item: ToolData | null) => void;
   /** Puts a design in the place of the one in its tool. One step to undo. `from` is its name on the shelf. */
   take: (item: ToolData, from?: string) => void;
-  /** The language the code is copied in. */
   /** Asks for a picture or a file with designs. */
   pickFile: () => void;
   /** The picture that came last, for the plate that reads it. */
@@ -102,7 +101,7 @@ export function useFinish(): { finish: Finish; editFinish: (next: (finish: Finis
 export const hasFinish = (tool: ToolId): tool is "gradient" | "mesh" => tool === "gradient" || tool === "mesh";
 
 /** The layers and the ground of the light at a moment of its movement. */
-export function lightAt(state: Pick<LabState, "tool" | "gradient" | "mesh">, at: number): { layers: GradientLayer[]; base?: string } {
+export function lightAt(state: Pick<LabState, "tool" | "gradient" | "mesh">, at: number): Light & { layers: GradientLayer[] } {
   if (state.tool === "mesh") {
     const mesh = state.mesh.motion.on ? meshAt(state.mesh, at) : state.mesh;
     return { layers: meshLayers(mesh), base: mesh.base };
@@ -131,32 +130,35 @@ export function pictureOf(state: LabState, at: number): PictureParts {
 }
 
 /** The colours of the light below an area, over the whole movement if there is one. */
-export function useColoursBelow(area: Area, width: number, height: number): Below {
+export function useColoursBelow({ left, top, width: wide, height: high }: Area, width: number, height: number): Below {
   const { state } = useLab();
   const { tool, gradient, mesh } = state;
-  const { left, top, width: wide, height: high } = area;
+  const asked = useMemo(() => ({ light: { tool, gradient, mesh }, area: { left, top, width: wide, height: high }, width, height }), [tool, gradient, mesh, left, top, wide, high, width, height]);
+  // The design under the pointer comes first, and the numbers follow as soon as there is time for them.
+  const known = useDeferredValue(asked);
   return useMemo(() => {
-    const light = { tool, gradient, mesh };
-    const { motion } = tool === "mesh" ? mesh : gradient;
-    return joined(
-      (moves(motion) ? MOMENTS : [0]).map((at) => {
-        const { layers, base } = lightAt(light, at);
-        return coloursBelow(layers, base, width, height, { left, top, width: wide, height: high });
-      }),
-    );
-  }, [tool, gradient, mesh, left, top, wide, high, width, height]);
+    const { light, area, width, height } = known;
+    const { motion } = light.tool === "mesh" ? light.mesh : light.gradient;
+    return moves(motion) ? coloursWhile((at) => lightAt(light, at), width, height, area) : coloursBelow(lightAt(light, 0), width, height, area);
+  }, [known]);
+}
+
+/** Whether white paper shows through the light somewhere, at any time. A layer covers everything, so one solid one is enough. */
+export function seesThrough({ tool, gradient }: Pick<LabState, "tool" | "gradient">): boolean {
+  if (tool === "mesh") return false;
+  const open = ({ layers }: GradientDesign) => !visibleLayers({ layers }).some((layer) => layer.stops.every((stop) => stop.alpha >= 0.999));
+  return open(gradient) || (gradient.motion.on && open(gradientEnd(gradient)));
 }
 
 const TEXT_COLOURS = ["#ffffff", "#000000"] as const;
 
 /** How well the headline can be read where it stands, and in which colour it is set. */
-export function useReading(): { color: string; below: Below; contrast: number } {
+export function useReading(): { ink: Required<Ink>; below: Below; contrast: number } {
   const { state, headline } = useLab();
   const { check } = state;
   const { wide, high, width, height } = headline;
   const below = useColoursBelow({ left: check.x - wide / 2, top: check.y - high / 2, width: wide, height: high }, width, height);
-  const tool = state.tool === "mesh" ? "mesh" : "gradient";
-  // The colour is chosen for the light as it is, and the veil then helps it.
-  const color = check.color === "auto" ? mostReadable(TEXT_COLOURS, below).color : check.color;
-  return { color, below, contrast: worstContrast(color, below, state[tool].veil) };
+  const { veil } = state[state.tool === "mesh" ? "mesh" : "gradient"];
+  const ink = check.color === "auto" ? { color: mostReadable(TEXT_COLOURS, below, veil).color, alpha: 1 } : { color: check.color, alpha: check.alpha };
+  return { ink, below, contrast: worstContrast(ink, below, veil) };
 }

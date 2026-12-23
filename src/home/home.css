@@ -75,7 +75,10 @@
   justify-self: start;
 }
 .hero-plate .code {
-  height: 184px;
+  --lines: 8;
+  height: 176px;
+  /* No line is cut through the middle. */
+  height: calc(var(--lines) * 1lh + 4px);
   margin-inline: -8px;
   padding: 4px 8px;
 }
@@ -406,7 +409,8 @@
 }
 .wall-name[data-plate] {
   margin-inline-start: 0;
-  padding: 0.12em 0.22em 0.16em var(--margin);
+  padding-block: 0.12em 0.16em;
+  padding-inline: var(--margin) 0.22em;
   border-start-end-radius: var(--corner);
   border-end-end-radius: var(--corner);
   background: var(--plate);
@@ -415,9 +419,9 @@
 .wall-plate {
   position: relative;
   display: grid;
-  grid-template-columns: minmax(300px, 0.8fr) minmax(0, 1.2fr);
-  gap: 28px clamp(32px, 6vw, 96px);
-  align-items: center;
+  /* The words stand in the middle beside the round ones. On a small screen everything comes in the order it is used. */
+  grid-template: "head gels" 1fr "words gels" auto "open gels" 1fr / minmax(300px, 0.8fr) minmax(0, 1.2fr);
+  gap: 16px clamp(32px, 6vw, 96px);
   margin-inline-end: var(--margin);
   padding: 36px clamp(28px, 4vw, 56px) 40px var(--margin);
   border-start-end-radius: var(--corner);
@@ -426,15 +430,22 @@
 [dir="rtl"] .wall-plate {
   padding: 36px var(--margin) 40px clamp(28px, 4vw, 56px);
 }
-.wall-words {
-  display: grid;
-  gap: 16px;
-  justify-items: start;
-}
-.wall-words h2 {
+.wall-plate h2 {
+  grid-area: head;
+  align-self: end;
   font-size: clamp(32px, 3.4vw, 52px);
 }
+.wall-plate p {
+  grid-area: words;
+}
+.wall-plate .btn {
+  grid-area: open;
+  align-self: start;
+  justify-self: start;
+}
 .wall-gels {
+  grid-area: gels;
+  align-self: center;
   display: flex;
   flex-wrap: wrap;
   gap: 12px;
@@ -537,15 +548,19 @@
     padding-block: 16px 22px;
   }
   .hero-plate .code {
-    height: 162px;
     font-size: 12px;
     line-height: 1.6;
   }
 }
 @media (max-width: 1100px) {
-  .zone-words,
-  .wall-plate {
+  .zone-words {
     grid-template-columns: minmax(0, 1fr);
+  }
+  .wall-plate {
+    grid-template: "head" "words" "gels" "open" / minmax(0, 1fr);
+  }
+  .wall-gels {
+    margin-block: 6px;
   }
 }
 @media (max-width: 860px) {
@@ -568,7 +583,8 @@
     margin-top: 18px;
   }
   .hero-words .hero-measure {
-    display: none;
+    margin-top: 10px;
+    font-size: 15px;
   }
   /* The lamps have the light between the words and the plate to themselves, however long the words are. */
   .hero-words {
@@ -586,7 +602,7 @@
     padding: 16px var(--margin) 20px;
   }
   .hero-plate .code {
-    height: 112px;
+    --lines: 5;
     font-size: 12.5px;
   }
   .lens-stage {
@@ -610,7 +626,6 @@
     padding: 28px var(--margin) 32px;
   }
   .wall-gels {
-    order: -1;
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(48px, 1fr));
     gap: 8px;

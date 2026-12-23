@@ -98,6 +98,7 @@ export function ShadowPanel() {
         <ColorField label="Box colour" color={shadow.boxColor} onChange={(boxColor) => set({ boxColor }, "box")} />
         <ColorField label="Preview background" color={shadow.canvasColor} onChange={(canvasColor) => set({ canvasColor }, "canvas")} />
         <Slider label="Corner radius" value={shadow.radius} min={0} max={120} unit="px" onChange={(radius) => set({ radius }, "radius")} />
+        <p className="hint">The two colours are only there to look at. The code has the shadow and the corners.</p>
       </Group>
     </>
   );

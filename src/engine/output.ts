@@ -1,7 +1,7 @@
 /** The code of a design in every format the lab offers. */
 import { formatColor, hexToRgb, round } from "./color";
-import { FONT_STACKS, clipCss, clipSvg, glassParts, meshLayers, radiusCss } from "./designs";
-import { type Finish, grainUrl, moves, veilCss } from "./finish";
+import { FONT_STACKS, TEXT_ROOM, clipCss, clipSvg, glassParts, meshLayers, radiusCss } from "./designs";
+import { type Finish, grainUrl, veilCss } from "./finish";
 import { type GradientLayer, layerCss, visibleLayers } from "./gradient";
 import { gradientMotionCss, meshMotionCss } from "./motion";
 import { activeShadows, dropShadowCss, shadowCss, textShadowCss } from "./shadow";
@@ -17,8 +17,10 @@ export type Output = {
   tailwind: string;
   /** null when the design has no SVG form. */
   svg: string | null;
-  /** One sentence for whoever copies this format, if there is something to know. */
-  notes: Partial<Record<Format, string>>;
+  /** What this format has to leave out of the design. It is said wherever the code is taken. */
+  lacks: Partial<Record<Format, string>>;
+  /** What else there is to know about it. */
+  notes: Partial<Record<Format, readonly string[]>>;
 };
 
 /** Tailwind arbitrary values use underscores for spaces. */
@@ -39,12 +41,19 @@ function finishVars({ grain, veil }: Finish, prefix: string): { vars: string[]; 
 
 const GRAIN_LEFT_OUT = "The noise texture is a data URI and is left out of the class list. Copy it from the CSS tab if you need it.";
 const MOTION_LEFT_OUT = "This is the still design. The movement is only part of the CSS.";
+const BOTH_LEFT_OUT = "This is the still design without its grain. Copy the CSS if you want the movement and the grain.";
 const STANDS_STILL = "Start and end are the same, so nothing moves yet. Choose End and change an angle, a place or a colour.";
+const FITS_WORDS = "The box is as wide as its words, so that they get all the colours. To centre it, add margin-inline: auto.";
+const DROP_SHADOW = "Gradient text has a transparent fill, so a text-shadow would show through the letters. The shadow is written as filter: drop-shadow() instead.";
+const NEW_SYNTAX = "The “in oklch / oklab” syntax needs Chrome 111, Safari 16.2 or Firefox 127 and newer. Turn on Smooth for a version that works everywhere.";
 const MOTION_SUPPORT = "Moving custom properties needs Chrome 85, Safari 16.4 or Firefox 128 and newer. Older browsers show the start and jump to the end.";
 
-function finishNote({ grain, motion }: Finish): string | undefined {
-  return moves(motion) ? MOTION_LEFT_OUT : grain.amount > 0 ? GRAIN_LEFT_OUT : undefined;
+/** What the formats beside the CSS cannot hold. The grain is an address with quotation marks in it, which no class name can take. */
+function finishLacks({ grain }: Finish, moving: boolean): Output["lacks"] {
+  const still = moving ? MOTION_LEFT_OUT : undefined;
+  return { vars: still, svg: still, tailwind: grain.amount > 0 ? (moving ? BOTH_LEFT_OUT : GRAIN_LEFT_OUT) : still };
 }
+const some = (...notes: (string | false | null | undefined)[]) => notes.filter((note): note is string => Boolean(note));
 
 function layerVars(layers: GradientLayer[], prefix: string): { vars: string[]; value: string } {
   const vars: string[] = [];
@@ -76,22 +85,18 @@ function gradientOutput(state: LabState): Output {
   const svg = layers.length ? layersToSvg(layers, EXPORT_PREVIEW.w, EXPORT_PREVIEW.h, design) : null;
   const moving = design.motion.on ? gradientMotionCss(design, { selector: ".gradient" }) : null;
   const newSyntax = layers.some((l) => l.space !== "srgb" && !l.smooth);
+  const classImages = [...(design.veil.alpha > 0 ? [veilCss(design.veil)] : []), ...layers.map((l) => layerCss(l))];
   return {
     css: moving ?? block(".gradient", [`background:${list(images)};`]),
     vars: `${block(":root", [...finish.vars, ...vars])}\n\n${block(".gradient", [`background: ${[...finish.values, value].join(", ")};`])}`,
-    tailwind: `bg-[${tw([...(design.veil.alpha > 0 ? [veilCss(design.veil)] : []), ...layers.map((l) => layerCss(l))].join(", ") || "none")}]`,
+    tailwind: classImages.length ? `bg-[${tw(classImages.join(", "))}]` : "bg-none",
     svg,
+    lacks: finishLacks(design, moving !== null),
     notes: {
-      svg: svg
-        ? moving
-          ? MOTION_LEFT_OUT
-          : "SVG blends in sRGB, so OKLCH and OKLAB layers are baked into extra stops. Use Export image to pick a size."
-        : layers.length
-          ? "Conic gradients have no SVG equivalent. Use Export image to download a PNG instead."
-          : "All layers are hidden, so there is nothing to draw.",
-      css: design.motion.on && !moving ? STANDS_STILL : moving ? MOTION_SUPPORT : newSyntax ? "The “in oklch / oklab” syntax needs Chrome 111, Safari 16.2 or Firefox 127 and newer. Turn on Smooth for a version that works everywhere." : undefined,
-      vars: moving ? MOTION_LEFT_OUT : undefined,
-      tailwind: finishNote(design),
+      svg: [svg ? "SVG blends in sRGB, so OKLCH and OKLAB layers are baked into extra stops. Use Export image to pick a size." : layers.length ? "Conic gradients have no SVG equivalent. Use Export image to download a PNG instead." : "All layers are hidden, so there is nothing to draw."],
+      css: some(design.motion.on && !moving ? STANDS_STILL : moving && MOTION_SUPPORT, newSyntax && NEW_SYNTAX),
+      vars: some(newSyntax && NEW_SYNTAX),
+      tailwind: some(newSyntax && NEW_SYNTAX),
     },
   };
 }
@@ -112,11 +117,10 @@ function meshOutput(state: LabState): Output {
     vars: `${block(":root", [...finish.vars, `--mesh-base: ${mesh.base};`, ...colorVars])}\n\n${block(".mesh", ["background-color: var(--mesh-base);", `background-image:${list([...finish.values, ...varLayers])};`])}`,
     tailwind: `bg-[${mesh.base}] bg-[${tw([...veil, ...layers.map((l) => layerCss(l))].join(", "))}]`,
     svg: layersToSvg(layers, EXPORT_PREVIEW.w, EXPORT_PREVIEW.h, mesh),
+    lacks: finishLacks(mesh, moving !== null),
     notes: {
-      svg: moving ? MOTION_LEFT_OUT : "Use Export image to download this SVG or a PNG at any size.",
-      css: mesh.motion.on ? (moving ? MOTION_SUPPORT : STANDS_STILL) : undefined,
-      vars: moving ? MOTION_LEFT_OUT : undefined,
-      tailwind: finishNote(mesh),
+      svg: ["Use Export image to download this SVG or a PNG at any size."],
+      css: some(mesh.motion.on && (moving ? MOTION_SUPPORT : STANDS_STILL)),
     },
   };
 }
@@ -128,11 +132,15 @@ function shadowOutput(state: LabState): Output {
   const sameColor = layers.length > 0 && layers.every((l) => l.color === layers[0].color);
   const rgb = sameColor ? hexToRgb(layers[0].color).join(" ") : "";
   const varValue = sameColor ? shadowCss(layers, (l) => `rgb(var(--shadow-color) / ${round(l.alpha, 3)})`) : value;
+  // A shadow has the shape of its box, so the corners belong to it.
+  const radius = state.shadow.radius > 0 && `${round(state.shadow.radius)}px`;
+  const corners = radius && `border-radius: ${radius};`;
   return {
-    css: block(".shadow", [`box-shadow:${pretty};`]),
-    vars: `${block(":root", [sameColor && `--shadow-color: ${rgb};`, `--shadow: ${varValue};`])}\n\n${block(".shadow", ["box-shadow: var(--shadow);"])}`,
-    tailwind: `shadow-[${tw(value)}]`,
+    css: block(".shadow", [`box-shadow:${pretty};`, corners]),
+    vars: `${block(":root", [sameColor && `--shadow-color: ${rgb};`, `--shadow: ${varValue};`])}\n\n${block(".shadow", ["box-shadow: var(--shadow);", corners])}`,
+    tailwind: some(`shadow-[${tw(value)}]`, radius && `rounded-[${radius}]`).join(" "),
     svg: null,
+    lacks: {},
     notes: {},
   };
 }
@@ -143,21 +151,30 @@ function textOutput(state: LabState): Output {
   const shadow = textShadowCss(t.shadows);
   const drop = dropShadowCss(t.shadows);
   const has = t.shadows.length > 0;
-  const font = [`font: ${Math.round(t.weight)} ${round(t.fontSize)}px/1.1 ${FONT_STACKS[t.font]};`, t.letterSpacing !== 0 && `letter-spacing: ${round(t.letterSpacing, 1)}px;`];
+  const font = `${Math.round(t.weight)} ${round(t.fontSize)}px/1.1 ${FONT_STACKS[t.font]}`;
+  const spacing = t.letterSpacing !== 0 && `${round(t.letterSpacing, 1)}px`;
+  const type = [`font: ${font};`, spacing && `letter-spacing: ${spacing};`];
+  const typeClasses = [`[font:${tw(font)}]`, spacing && `tracking-[${spacing}]`];
   if (t.gradientOn) {
+    const box = ["width: fit-content;", `padding: ${TEXT_ROOM};`];
+    const clip = ["-webkit-background-clip: text;", "background-clip: text;", "color: transparent;"];
+    const [above, beside] = TEXT_ROOM.split(" ");
+    const notes = some(FITS_WORDS, has && DROP_SHADOW);
     return {
-      css: block(".text", [...font, `background: ${gradient};`, "-webkit-background-clip: text;", "background-clip: text;", "color: transparent;", has && `filter: ${drop};`]),
-      vars: `${block(":root", [`--text-gradient: ${gradient};`, has && `--text-shadow: ${drop};`])}\n\n${block(".text", ["background: var(--text-gradient);", "-webkit-background-clip: text;", "background-clip: text;", "color: transparent;", has && "filter: var(--text-shadow);"])}`,
-      tailwind: [`bg-[${tw(gradient)}]`, "bg-clip-text", "text-transparent", has && `[filter:${tw(drop)}]`].filter(Boolean).join(" "),
+      css: block(".text", [...type, ...box, `background: ${gradient};`, ...clip, has && `filter: ${drop};`]),
+      vars: `${block(":root", [`--text-gradient: ${gradient};`, has && `--text-shadow: ${drop};`])}\n\n${block(".text", [...type, ...box, "background: var(--text-gradient);", ...clip, has && "filter: var(--text-shadow);"])}`,
+      tailwind: some(...typeClasses, "w-fit", `px-[${beside}]`, `py-[${above}]`, `bg-[${tw(gradient)}]`, "bg-clip-text", "text-transparent", has && `[filter:${tw(drop)}]`).join(" "),
       svg: null,
-      notes: { css: has ? "Gradient text has a transparent fill, so a text-shadow would show through the letters. The shadow is written as filter: drop-shadow() instead." : undefined },
+      lacks: {},
+      notes: { css: notes, vars: notes, tailwind: notes },
     };
   }
   return {
-    css: block(".text", [...font, `color: ${t.color};`, has && `text-shadow: ${shadow};`]),
-    vars: `${block(":root", [`--text-color: ${t.color};`, has && `--text-shadow: ${shadow};`])}\n\n${block(".text", ["color: var(--text-color);", has && "text-shadow: var(--text-shadow);"])}`,
-    tailwind: [`text-[${t.color}]`, has && `[text-shadow:${tw(shadow)}]`].filter(Boolean).join(" "),
+    css: block(".text", [...type, `color: ${t.color};`, has && `text-shadow: ${shadow};`]),
+    vars: `${block(":root", [`--text-color: ${t.color};`, has && `--text-shadow: ${shadow};`])}\n\n${block(".text", [...type, "color: var(--text-color);", has && "text-shadow: var(--text-shadow);"])}`,
+    tailwind: some(...typeClasses, `text-[${t.color}]`, has && `[text-shadow:${tw(shadow)}]`).join(" "),
     svg: null,
+    lacks: {},
     notes: {},
   };
 }
@@ -193,7 +210,8 @@ function glassOutput(state: LabState): Output {
       g.shadow && `shadow-[${tw(p.shadow)}]`,
     ].filter(Boolean).join(" "),
     svg: null,
-    notes: { tailwind: g.noise > 0 ? "The noise texture is a data URI and is left out of the class list. Copy it from the CSS tab if you need it." : undefined },
+    lacks: { tailwind: g.noise > 0 ? GRAIN_LEFT_OUT : undefined },
+    notes: {},
   };
 }
 
@@ -205,6 +223,7 @@ function shapeOutput(state: LabState, usage: string): Output {
       vars: `${block(":root", [`--radius: ${value};`])}\n\n${block(".shape", ["border-radius: var(--radius);"])}`,
       tailwind: `rounded-[${tw(value)}]`,
       svg: null,
+      lacks: {},
       notes: {},
     };
   }
@@ -214,14 +233,8 @@ function shapeOutput(state: LabState, usage: string): Output {
     vars: `${block(":root", [`--clip: ${value};`])}\n\n${block(".shape", ["clip-path: var(--clip);"])}`,
     tailwind: `[clip-path:${tw(value)}]`,
     svg: clipSvg(state.shape.clip, usage),
-    notes: {
-      svg:
-        state.shape.clip.type === "inset" && state.shape.clip.round > 0
-          ? "The rounded corners of inset() are not part of the SVG version."
-          : state.shape.clip.type === "circle"
-            ? "On an element that is not square the SVG version becomes an ellipse. clip-path: circle() stays round."
-            : undefined,
-    },
+    lacks: { svg: state.shape.clip.type === "inset" && state.shape.clip.round > 0 ? "The rounded corners of inset() are not part of the SVG version." : undefined },
+    notes: { svg: some(state.shape.clip.type === "circle" && "On an element that is not square the SVG version becomes an ellipse. clip-path: circle() stays round.") },
   };
 }
 

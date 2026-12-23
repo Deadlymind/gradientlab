@@ -10,7 +10,7 @@ import { ColorField, NumberField } from "@/ui/fields";
 import { clamp } from "@/ui/number";
 import { useLocale } from "@/use-locale";
 import { type EditLayer, useLab } from "./context";
-import { Op, Scale, stopped, tell, useNextFocus } from "./parts";
+import { Op, Scale, tell, useNextFocus } from "./parts";
 
 const MARKS = Array.from({ length: 21 }, (_, i) => i * 5);
 
@@ -20,19 +20,54 @@ const magnet = (pos: number) => {
   return Math.abs(pos - near) < 0.4 ? near : Math.round(pos * 10) / 10;
 };
 
-function Stop({ stop, chosen, onChoose, onMove, onRemove }: { stop: GradientStop; chosen: boolean; onChoose: () => void; onMove: (pos: number) => void; onRemove: () => void }) {
+/** How wide a stop is, and how far around it a press still counts. */
+const WIDE = 34;
+const REACH = 22;
+
+/**
+ * A hard edge is two stops in one place. Stops that come so close share the room between them: each keeps
+ * the side it paints, and more than two in one place get a slice each. Gives where the room of each stop ends,
+ * as a share of the line and in pixels from its middle.
+ */
+function sharedRoom(order: readonly GradientStop[]): CSSProperties[] {
+  return order.map((stop, i) => {
+    const together = order.filter((one) => one.pos === stop.pos);
+    const [turn, last] = [together.indexOf(stop), together.length - 1];
+    const slice = (at: number) => `${Math.round(((at / together.length) * WIDE - WIDE / 2) * 10) / 10}px`;
+    const [before, after] = [order[i - 1], order[i + 1]];
+    return {
+      "--from": before && turn === 0 ? (stop.pos - before.pos) / 200 : undefined,
+      "--to": after && turn === last ? (after.pos - stop.pos) / 200 : undefined,
+      "--from-px": turn > 0 ? slice(turn) : undefined,
+      "--to-px": turn < last ? slice(turn + 1) : undefined,
+    } as CSSProperties;
+  });
+}
+
+type StopProps = { stop: GradientStop; chosen: boolean; room: CSSProperties; onChoose: () => void; onMove: (pos: number) => void; /** It was pressed and let go without being moved. */ onPress: (clientX: number) => void; onRemove: () => void };
+function Stop({ stop, chosen, room, onChoose, onMove, onPress, onRemove }: StopProps) {
   const held = useRef<number | null>(null);
+  /** Where it was pressed, until it moves. */
+  const still = useRef<number | null>(null);
   const down = (event: PointerEvent<HTMLButtonElement>) => {
     if (event.button) return;
     const box = event.currentTarget.getBoundingClientRect();
     held.current = box.left + box.width / 2 - event.clientX;
+    still.current = event.clientX;
     event.currentTarget.setPointerCapture(event.pointerId);
     onChoose();
   };
   const move = (event: PointerEvent<HTMLButtonElement>) => {
     const line = event.currentTarget.offsetParent?.getBoundingClientRect();
     if (held.current === null || !line) return;
+    // A finger is never quite still.
+    if (still.current !== null && Math.abs(event.clientX - still.current) < 3) return;
+    still.current = null;
     onMove(clamp(magnet(((event.clientX + held.current - line.left) / line.width) * 100), 0, 100));
+  };
+  const up = () => {
+    if (still.current !== null) onPress(still.current);
+    held.current = still.current = null;
   };
   const press = (event: KeyboardEvent<HTMLButtonElement>) => {
     const step = { ArrowLeft: -1, ArrowDown: -1, ArrowRight: 1, ArrowUp: 1 }[event.key];
@@ -50,7 +85,7 @@ function Stop({ stop, chosen, onChoose, onMove, onRemove }: { stop: GradientStop
       role="slider"
       className="stop"
       data-chosen={chosen || undefined}
-      style={{ "--at": stop.pos / 100, "--paint": formatColor(stop.color, stop.alpha) } as CSSProperties}
+      style={{ ...room, "--at": stop.pos / 100, "--paint": formatColor(stop.color, stop.alpha) } as CSSProperties}
       aria-label={t("Colour stop {color}", { color: stop.color })}
       aria-valuemin={0}
       aria-valuemax={100}
@@ -59,8 +94,8 @@ function Stop({ stop, chosen, onChoose, onMove, onRemove }: { stop: GradientStop
       onFocus={onChoose}
       onPointerDown={down}
       onPointerMove={move}
-      onPointerUp={() => (held.current = null)}
-      onPointerCancel={() => (held.current = null)}
+      onPointerUp={up}
+      onPointerCancel={() => (held.current = still.current = null)}
       onKeyDown={press}
     />
   );
@@ -83,6 +118,8 @@ export function Ruler({ layer, onChange }: { layer: GradientLayer; onChange: Edi
   const { part, setPart } = useLab();
   const line = useRef<HTMLDivElement>(null);
   const focusNext = useNextFocus(line, ".stop[data-chosen]");
+  /** Where the last press on a stop was, and which one was chosen before it. */
+  const last = useRef({ x: -99, before: "" });
   const order = sortedStops(layer);
   const stop = order.find((one) => one.id === part) ?? order[0];
   const editStop = (change: Partial<GradientStop>, label?: string) => onChange((now) => ({ ...now, stops: now.stops.map((one) => (one.id === stop.id ? { ...one, ...change } : one)) }), label);
@@ -104,23 +141,39 @@ export function Ruler({ layer, onChange }: { layer: GradientLayer; onChange: Edi
   const unit = unitOf(layer);
   const end = placeOf(layer, 100);
   const flat = layerCss({ ...layer, type: "linear", angle: 90, repeating: false, scale: 100, unit: "%" });
-  const click = (event: MouseEvent<HTMLButtonElement>) => {
+  const click = (event: MouseEvent<HTMLDivElement>) => {
     const box = event.currentTarget.getBoundingClientRect();
-    // Pressed with the keyboard, a click has no place.
-    add(event.detail ? clamp(magnet(((event.clientX - box.left) / box.width) * 100), 0, 100) : widestGap(layer));
+    if (full) tell(most);
+    else add(clamp(magnet(((event.clientX - box.left) / box.width) * 100), 0, 100));
   };
+  /** Presses on one spot go through all the stops that are there. */
+  const pressed = (clientX: number) => {
+    const { x, before } = last.current;
+    last.current.x = clientX;
+    const box = line.current?.getBoundingClientRect();
+    if (!box || Math.abs(clientX - x) > 4) return;
+    const here = order.filter((one) => Math.abs(box.left + (one.pos / 100) * box.width - clientX) <= REACH);
+    const at = here.findIndex((one) => one.id === before);
+    if (at < 0 || here.length < 2) return;
+    setPart(here[(at + 1) % here.length].id);
+    focusNext();
+  };
+  const room = sharedRoom(order);
   return (
     <div className="ruler">
-      <div ref={line} className="ruler-line" dir="ltr">
-        <button type="button" className="ruler-strip checks" {...stopped(full, most)} aria-label="Click to add a colour stop" title={full ? most : undefined} onClick={full ? () => tell(most) : click}>
+      <div ref={line} className="ruler-line" dir="ltr" onPointerDownCapture={() => void (last.current.before = stop.id)}>
+        {/* A press puts a stop right where it is wanted. The keyboard has a button for that below. */}
+        <div className="ruler-strip checks" title={full ? most : t("Click to add a colour stop")} onClick={click}>
           <span data-preview="ruler" style={{ backgroundImage: flat }} />
-        </button>
-        {order.map((one) => (
+        </div>
+        {order.map((one, i) => (
           <Stop
             key={one.id}
             stop={one}
             chosen={one.id === stop.id}
+            room={room[i]}
             onChoose={() => setPart(one.id)}
+            onPress={pressed}
             onMove={(pos) => onChange((now) => ({ ...now, stops: now.stops.map((each) => (each.id === one.id ? { ...each, pos } : each)) }), `stop-${one.id}`)}
             onRemove={() => {
               remove(one.id);

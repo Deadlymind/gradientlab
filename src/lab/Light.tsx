@@ -135,7 +135,7 @@ function Headline({ stage }: { stage: RefObject<HTMLDivElement | null> }) {
   const { check } = state;
   const words = useRef<HTMLParagraphElement>(null);
   const held = useRef<{ dx: number; dy: number } | null>(null);
-  const { color } = useReading();
+  const { ink } = useReading();
   useEffect(() => {
     const box = stage.current;
     const text = words.current;
@@ -152,7 +152,7 @@ function Headline({ stage }: { stage: RefObject<HTMLDivElement | null> }) {
   const move = (x: number, y: number) => change((now) => ({ ...now, check: { ...now.check, x, y } }), "headline");
   const keep = (v: number) => Math.round(Math.min(100, Math.max(0, v)) * 10) / 10;
   return (
-    <div className="headline" style={{ "--x": `${check.x}%`, "--y": `${check.y}%`, color } as CSSProperties}>
+    <div className="headline" style={{ "--x": `${check.x}%`, "--y": `${check.y}%`, color: formatColor(ink.color, ink.alpha) } as CSSProperties}>
       <p
         ref={words}
         dir="auto"

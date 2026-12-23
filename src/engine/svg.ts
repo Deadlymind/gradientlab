@@ -5,6 +5,13 @@ import { type GradientLayer, linearLength, outputSpace, radialRadii, stopFractio
 
 type Extra = { base?: string; veil?: Veil; grain?: Grain; /** The path of an outline. Nothing is drawn outside it. */ clip?: string };
 
+/** A short name for a text, always the same for the same text. */
+function shortName(text: string): string {
+  let value = 0x811c9dc5;
+  for (let i = 0; i < text.length; i++) value = Math.imul(value ^ text.charCodeAt(i), 0x01000193);
+  return (value >>> 0).toString(36);
+}
+
 /** An SVG drawing of the layers, or null when a layer has no SVG equivalent (conic gradients). */
 export function layersToSvg(layers: readonly GradientLayer[], w: number, h: number, { base, veil, grain, clip }: Extra = {}): string | null {
   if (layers.some((l) => l.type === "conic")) return null;
@@ -56,5 +63,8 @@ export function layersToSvg(layers: readonly GradientLayer[], w: number, h: numb
   }
   if (clip) defs.push(`    <clipPath id="shape"><path d="${clip}"/></clipPath>`);
   const drawn = clip ? `  <g clip-path="url(#shape)">\n${rects.map((rect) => `  ${rect}`).join("\n")}\n  </g>` : rects.join("\n");
-  return `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}">\n  <defs>\n${defs.join("\n")}\n  </defs>\n${drawn}\n</svg>`;
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}">\n  <defs>\n${defs.join("\n")}\n  </defs>\n${drawn}\n</svg>`;
+  // Two drawings in one page must not share a name, or the second one takes the colours of the first.
+  const own = shortName(svg);
+  return svg.replace(/( id="|url\(#)(\w+)/g, `$1$2-${own}`);
 }

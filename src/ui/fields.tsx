@@ -3,6 +3,7 @@
 import { type CSSProperties, type KeyboardEvent, type ReactNode, useEffect, useId, useRef, useState } from "react";
 import { formatColor, parseColor, round } from "@/engine/color";
 import { t } from "@/i18n";
+import { toast } from "@/kit";
 import { clamp, onStep, readNumber } from "./number";
 import { useStroke } from "./stroke";
 
@@ -95,6 +96,7 @@ export function Slider({ label, value, min, max, step = 1, unit, disabled, hint,
 
 type ColorProps = {
   color: string;
+  /** Left out where the colour is always solid. */
   alpha?: number;
   label: string;
   /** Shows only the paint and its text. The label is still read out. */
@@ -102,10 +104,10 @@ type ColorProps = {
   onChange: (color: string, alpha?: number) => void;
 };
 
-/** A paint pot and a text field. The text may be any colour that CSS knows, and its opacity counts where there is one. */
 /** Colours that name their opacity: "#f808", "#ff880088", "rgba(…)", "rgb(… / 50%)", "transparent". */
 const SAYS_ALPHA = /^#(?:.{4}|.{8})$|^(?:rgb|hsl)a|\/|^transparent$/i;
 
+/** A paint pot and a text field. The text may be any colour that CSS knows, and its opacity counts where there is one. */
 export function ColorField({ color, alpha, label, bare, onChange }: ColorProps) {
   const [typed, setTyped] = useState<string | null>(null);
   const picker = useRef<HTMLInputElement>(null);
@@ -132,6 +134,11 @@ export function ColorField({ color, alpha, label, bare, onChange }: ColorProps) 
     // "#f80" and "#f808" are on the way to "#f80800". Each counts while it stands there, and the next key corrects
     // it, also the opacity that four digits have and six have not.
     if (next) onChange(next.hex, alpha === undefined ? undefined : SAYS_ALPHA.test(text.trim()) ? next.alpha : before.current);
+  };
+  const leave = () => {
+    const last = typed === null ? null : parseColor(typed);
+    if (alpha === undefined && last && last.alpha < 1) toast("This colour is always solid, so its opacity was left out.", { id: "why" });
+    setTyped(null);
   };
   return (
     <div className="colour" data-bare={bare || undefined}>
@@ -160,8 +167,8 @@ export function ColorField({ color, alpha, label, bare, onChange }: ColorProps) 
         spellCheck={false}
         onChange={(event) => type(event.target.value)}
         onFocus={(event) => event.target.select()}
-        onBlur={() => setTyped(null)}
-        onKeyDown={(event) => event.key === "Enter" && setTyped(null)}
+        onBlur={leave}
+        onKeyDown={(event) => event.key === "Enter" && leave()}
       />
     </div>
   );

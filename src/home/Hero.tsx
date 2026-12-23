@@ -3,9 +3,9 @@
 import Link from "next/link";
 import { useTheme } from "next-themes";
 import { type CSSProperties, useMemo, useRef, useState } from "react";
-import { coloursBelow, joined, mostReadable, shownRatio } from "@/engine/contrast";
+import { coloursBelow, coloursWhile, joined, mostReadable, shownRatio } from "@/engine/contrast";
 import { meshLayers } from "@/engine/designs";
-import { MOMENTS, meshAt, meshMotionCss, writeMesh } from "@/engine/motion";
+import { meshAt, meshMotionCss, writeMesh } from "@/engine/motion";
 import { getOutput } from "@/engine/output";
 import { defaultState, encodeShare } from "@/engine/state";
 import { rtl, t } from "@/i18n";
@@ -56,9 +56,12 @@ export function Hero() {
   // What the words lie on, and which colour reads best there.
   const best = useMemo(() => {
     const { width, height, words: areas } = ground ?? FIRST;
+    const lightAt = (at: number) => {
+      const light = meshAt(design, at);
+      return { layers: meshLayers(light), base: light.base };
+    };
     // While the light moves, the worst moment counts.
-    const lights = design.motion.on ? MOMENTS.map((at) => meshAt(design, at)) : [design];
-    return mostReadable(["#1b1430", "#ffffff"], joined(lights.flatMap((light) => areas.map((area) => coloursBelow(meshLayers(light), light.base, width, height, area, 24, 6)))));
+    return mostReadable(["#1b1430", "#ffffff"], joined(areas.map((area) => (design.motion.on ? coloursWhile(lightAt, width, height, area, 200) : coloursBelow(lightAt(0), width, height, area, 400)))));
   }, [design, ground]);
 
   /** Takes the lamps where the movement has brought them, so that the one below the finger stays there. */

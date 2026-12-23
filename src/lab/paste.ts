@@ -16,9 +16,24 @@ function held<T extends object>(parts: readonly T[], clean: (part: unknown) => T
   return kept;
 }
 
+/** Tailwind writes a value of one's own in square brackets, with underscores where CSS has spaces. */
+const CLASS = /(?:^|[\s"'`])((?:[\w-]+:)*)(?:(bg|shadow)-\[([^\]\s]+)\]|\[([a-z-]+):([^\]\s]+)\]|(bg-clip-text)(?=$|[\s"'`]))/g;
+
+/** A list of such classes as the rule it stands for. Any other text stays what it is. */
+function unclassed(text: string): string {
+  const found = [...text.matchAll(CLASS)].map(([, when, short, value, property, own, clip]) => {
+    const said = (value ?? own ?? "text").replaceAll("_", " ");
+    return { when, line: `${property ?? (clip ? "background-clip" : short === "shadow" ? "box-shadow" : /gradient\(|url\(/i.test(said) ? "background-image" : "background-color")}: ${said};` };
+  });
+  // What only counts now and then, such as hover: or dark:, would win over what always counts.
+  const always = found.filter(({ when }) => !when);
+  const lines = always.length ? always : found;
+  return lines.length ? `.pasted { ${lines.map(({ line }) => line).join(" ")} }` : text;
+}
+
 /** What the text means, or one sentence about why it means nothing. */
 export function readCss(text: string, target: Target = "auto"): Pasted | { error: string } {
-  const input = text.trim();
+  const input = unclassed(text.trim());
   if (!input) return { error: "Paste a CSS value first." };
   if (target === "gradient" || (target === "auto" && /gradient\(/i.test(input))) {
     const mesh = target === "auto" ? parseMesh(input) : null;
