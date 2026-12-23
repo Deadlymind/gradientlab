@@ -2002,3 +2002,21 @@ p.btn-long {
     width: 100%;
   }
 }
+
+/* "Cień elementu" and "CSS কপি করুন" stay inside their buttons. */
+@media (min-width: 360px) and (max-width: 430px) {
+  html:not([lang="en"]) .tool {
+    gap: 5px;
+    font-size: 12.5px;
+    letter-spacing: -0.01em;
+  }
+  html:is([lang="ar"], [lang="ur"], [lang="hi"], [lang="bn"]) .tool {
+    letter-spacing: 0;
+  }
+}
+@media (max-width: 400px) {
+  html:is([lang="ar"], [lang="ur"], [lang="hi"], [lang="bn"]) .corner-copy .btn {
+    padding-inline: 12px;
+    font-size: 16px;
+  }
+}
