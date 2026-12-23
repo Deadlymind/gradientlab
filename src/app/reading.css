@@ -19,7 +19,7 @@
   margin-inline-start: -0.04em;
   font-size: clamp(46px, 6.4vw, 112px);
   line-height: 0.9;
-  hyphens: auto;
+  hyphens: manual;
 }
 .read-light p {
   max-width: 28ch;
