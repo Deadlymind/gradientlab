@@ -47,10 +47,10 @@ export function Hero() {
   const design = useMemo(() => {
     const mesh = sceneMesh(hour, places);
     if (!moving) return mesh;
-    const end = driftedPlaces(places, narrow);
+    const end = driftedPlaces(places);
     const drifting = writeMesh(mesh, { ...mesh, blobs: mesh.blobs.map((blob, i) => ({ ...blob, ...end[i] })) }, "end");
     return { ...drifting, motion: { ...drifting.motion, on: true, seconds: 9 } };
-  }, [hour, places, moving, narrow]);
+  }, [hour, places, moving]);
   const css = useMemo(() => getOutput({ ...EMPTY, tool: "mesh", mesh: design }).css, [design]);
 
   // What the words lie on, and which colour reads best there.
@@ -79,7 +79,8 @@ export function Hero() {
     return now[index];
   };
 
-  const own = places !== planned && !moving ? Object.fromEntries(places.flatMap(({ x, y }, i) => [[`--lamp-${i + 1}-x`, `${x}%`], [`--lamp-${i + 1}-y`, `${y}%`]])) : {};
+  // Also while they move: the movement goes over it, and says nothing about what stays the same.
+  const own = places !== planned ? Object.fromEntries(places.flatMap(({ x, y }, i) => [[`--lamp-${i + 1}-x`, `${x}%`], [`--lamp-${i + 1}-y`, `${y}%`]])) : {};
   return (
     <section ref={stage} className="hero dawn" data-touched={touched || undefined} data-moving={moving || undefined} style={{ ...own, ...(alive ? { "--on-light": best.color } : {}) } as CSSProperties}>
       {moving ? <style>{meshMotionCss(design, { selector: ".hero.dawn", inherits: true }) ?? ""}</style> : null}
@@ -99,7 +100,7 @@ export function Hero() {
           y={y}
           color={SCENES[hour].lamps[i]}
           name={t("Lamp {index}", { index: i + 1 })}
-          // Before a lamp is moved, and while they all move, the style sheet knows best where it is.
+          // Before a lamp is moved the style sheet knows best where it is, and while they all move the movement does.
           style={{ "--x": `var(--lamp-${i + 1}-x)`, "--y": `var(--lamp-${i + 1}-y)`, "--lamp": `var(--lamp-${i + 1})`, "--on-lamp": "var(--on-light)" } as CSSProperties}
           onGrab={() => grab(i)}
           onRelease={() => setHeld(null)}

@@ -20,20 +20,15 @@ describe("the light of the site", () => {
     expect(worst).toBeGreaterThan(AA);
   });
 
-  it("drifts inside the picture", () => {
-    for (const [room, places] of Object.entries(PLACES)) {
-      const end = driftedPlaces(places, room === "narrow");
-      expect(end).not.toEqual(places);
-      for (const { x, y } of end) for (const v of [x, y]) expect(v >= 6 && v <= 94).toBe(true);
-    }
-  });
-
-  it("goes sideways on a narrow screen, so that no lamp crosses the words above or the plate below", () => {
-    expect(driftedPlaces(PLACES.narrow, true)).toEqual([
-      { x: 63, y: 57 },
-      { x: 88, y: 61 },
-      { x: 37, y: 61 },
-      { x: 12, y: 55 },
+  it("sends every lamp to the place of another one, so that none of them ends on a word", () => {
+    expect(driftedPlaces(PLACES.wide)).toEqual([
+      { x: 94, y: 17 },
+      { x: 42, y: 70 },
+      { x: 7, y: 86 },
+      { x: 88, y: 46 },
     ]);
+    // On a phone they stand in a band. Whoever goes from one place in it to another one stays in it.
+    const heights = PLACES.narrow.map(({ y }) => y);
+    for (const { y } of driftedPlaces(PLACES.narrow)) expect(y >= Math.min(...heights) && y <= Math.max(...heights)).toBe(true);
   });
 });

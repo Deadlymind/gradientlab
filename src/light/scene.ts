@@ -45,16 +45,10 @@ export function sceneMesh(hour: Hour, places: readonly Place[]): MeshDesign {
 }
 
 /**
- * The other end of the movement on the home page: every lamp goes on by a third of a turn around the middle. On a
- * narrow screen the light turns over from left to right. There the lamps have a band between the words and the
- * plate, and going sideways they never leave it.
+ * The other end of the movement on the home page: every lamp goes to the place of the one before it. So all of them
+ * end on free places again, and on a phone, where they stand in a band between the words and the plate, they never leave it.
  */
-export function driftedPlaces(places: readonly Place[], narrow = false): Place[] {
-  if (narrow) return places.map(({ x, y }) => ({ x: Math.round((100 - x) * 10) / 10, y }));
-  const keep = (v: number) => Math.round(Math.min(94, Math.max(6, v)) * 10) / 10;
-  const turn = (Math.PI * 2) / 3;
-  return places.map(({ x, y }) => ({ x: keep(50 + (x - 50) * Math.cos(turn) - (y - 50) * Math.sin(turn)), y: keep(50 + (x - 50) * Math.sin(turn) + (y - 50) * Math.cos(turn)) }));
-}
+export const driftedPlaces = (places: readonly Place[]): readonly Place[] => places.map((_, i) => places[(i + places.length - 1) % places.length]);
 
 const colours = (hour: Hour) => [`--ground:${SCENES[hour].base}`, `--on-light:${SCENES[hour].text}`, ...SCENES[hour].lamps.map((color, i) => `--lamp-${i + 1}:${color}`)].join(";");
 const places = (all: readonly Place[]) => all.map(({ x, y }, i) => `--lamp-${i + 1}-x:${x}%;--lamp-${i + 1}-y:${y}%`).join(";");
