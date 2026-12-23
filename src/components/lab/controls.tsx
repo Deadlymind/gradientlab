@@ -84,7 +84,7 @@ export function Segmented<T extends string>({ value, options, onChange, label, c
           aria-checked={o.value === value}
           onClick={() => o.value !== value && onChange(o.value)}
           className={cn(
-            "min-h-7 min-w-0 flex-1 rounded-md px-2 py-1 text-xs font-medium [overflow-wrap:anywhere] whitespace-normal text-muted-foreground outline-none transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring",
+            "min-h-7 min-w-0 flex-1 rounded-md px-2 py-1 text-xs font-medium whitespace-normal text-muted-foreground outline-none transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring",
             o.value === value && "bg-background text-foreground shadow-sm",
           )}
         >
