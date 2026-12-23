@@ -193,3 +193,9 @@ html:not([lang="en"]) .inline-flex.w-full > button.flex-1 {
   overflow-wrap: normal;
   hyphens: manual;
 }
+
+/* The small word at the end of a layer's row stays whole. */
+html:not([lang="en"]) li > button.min-w-0 > .font-mono {
+  flex: none;
+  white-space: nowrap;
+}
