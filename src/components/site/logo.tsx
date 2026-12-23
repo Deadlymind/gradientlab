@@ -24,7 +24,8 @@ export function Logo({ className }: { className?: string }) {
   return (
     <Link translate="no" href="/" className={cn("flex items-center gap-2 font-heading text-[17px] font-bold tracking-tight", className)}>
       <LogoMark />
-      <span>
+      {/* In other languages the words in the header may break anywhere, but the name stays in one piece. */}
+      <span className="whitespace-nowrap">
         Gradient<span className="text-brand">Lab</span>
       </span>
     </Link>
