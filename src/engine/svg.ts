@@ -1,7 +1,7 @@
 /** Gradients as an SVG drawing. */
-import { formatColor, round } from "./color";
+import { type Hue, type Space, type Vec4, formatColor, fromSpace, mixSpace, rgbToHex, round, toSpace } from "./color";
 import { type Grain, type Veil, grainSvg } from "./finish";
-import { type GradientLayer, linearLength, outputSpace, radialRadii, stopFractions, subdivide } from "./gradient";
+import { type FlatStop, type GradientLayer, linearLength, outputSpace, radialRadii, stopFractions } from "./gradient";
 
 type Extra = { base?: string; veil?: Veil; grain?: Grain; /** The path of an outline. Nothing is drawn outside it. */ clip?: string };
 
@@ -10,6 +10,45 @@ function shortName(text: string): string {
   let value = 0x811c9dc5;
   for (let i = 0; i < text.length; i++) value = Math.imul(value ^ text.charCodeAt(i), 0x01000193);
   return (value >>> 0).toString(36);
+}
+
+/** How far a colour may be off, in steps of 255. */
+const FINE = 0.75;
+const PROBES = [1, 2, 3, 4, 5, 6, 7].map((n) => n / 8);
+
+/**
+ * SVG blends colour and opacity each on its own, in plain sRGB. What a browser blends in another way gets further
+ * stops wherever the difference would show: few where the colours run evenly, many where one of them turns.
+ */
+function plainStops(stops: readonly FlatStop[], space: Space, hue: Hue): FlatStop[] {
+  return stops.flatMap((stop, i) => {
+    const next = stops[i + 1];
+    if (!next || next.pos <= stop.pos) return [stop];
+    const [a, b] = [toSpace(stop.color, stop.alpha, space), toSpace(next.color, next.alpha, space)];
+    const at = (t: number): Vec4 => fromSpace(mixSpace(a, b, t, space, hue), space);
+    const more: number[] = [];
+    const fill = (from: number, to: number, depth: number) => {
+      const [v, w] = [at(from), at(to)];
+      const seen = PROBES.some((share) => {
+        const want = at(from + (to - from) * share);
+        const alpha = v[3] + (w[3] - v[3]) * share;
+        return Math.abs(want[3] - alpha) * 255 > FINE || [0, 1, 2].some((c) => Math.abs(want[c] * want[3] - (v[c] + (w[c] - v[c]) * share) * alpha) > FINE);
+      });
+      if (!seen || depth === 10) return;
+      const middle = (from + to) / 2;
+      fill(from, middle, depth + 1);
+      more.push(middle);
+      fill(middle, to, depth + 1);
+    };
+    fill(0, 1, 0);
+    return [
+      stop,
+      ...more.map((t): FlatStop => {
+        const [red, green, blue, alpha] = at(t);
+        return { color: rgbToHex(red, green, blue), alpha: round(alpha, 3), pos: stop.pos + (next.pos - stop.pos) * t };
+      }),
+    ];
+  });
 }
 
 /** An SVG drawing of the layers, or null when a layer has no SVG equivalent (conic gradients). */
@@ -22,18 +61,18 @@ export function layersToSvg(layers: readonly GradientLayer[], w: number, h: numb
   [...layers].reverse().forEach((layer, index) => {
     const { stops, fractions } = stopFractions(layer, w, h);
     if (stops.length === 0) return;
-    const space = outputSpace(layer);
-    // SVG blends in plain sRGB without premultiplying, so bake anything else into extra stops.
-    const needsBake = space !== "srgb" || stops.some((s) => s.alpha !== stops[0].alpha);
-    const withFractions = stops.map((s, i) => ({ ...s, pos: fractions[i] }));
-    const baked = needsBake ? subdivide(withFractions, 20, space, layer.hue, (t) => t, 1e-6) : withFractions;
+    const baked = plainStops(
+      stops.map((s, i) => ({ ...s, pos: fractions[i] })),
+      outputSpace(layer),
+      layer.hue,
+    );
     // Only a repeating gradient is cut to its first and last stop. Otherwise the vector is the whole
     // gradient line, so the first colour still fills the part before a hard edge.
     const start = layer.repeating ? baked[0].pos : 0;
     const end = layer.repeating ? baked[baked.length - 1].pos : Math.max(1, baked[baked.length - 1].pos);
     const range = end - start || 1;
     const stopXml = baked
-      .map((s) => `      <stop offset="${round((s.pos - start) / range, 4)}" stop-color="${s.color}"${s.alpha < 0.999 ? ` stop-opacity="${n(s.alpha)}"` : ""}/>`)
+      .map((s) => `      <stop offset="${round((s.pos - start) / range, 5)}" stop-color="${s.color}"${s.alpha < 0.999 ? ` stop-opacity="${n(s.alpha)}"` : ""}/>`)
       .join("\n");
     const id = `g${index + 1}`;
     const spread = layer.repeating ? ` spreadMethod="repeat"` : "";

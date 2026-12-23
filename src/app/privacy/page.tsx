@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { DesignNote } from "@/design/DesignSwitch";
 import { metaOf } from "../meta";
 import { ClearSaved } from "./ClearSaved";
 import "../reading.css";
@@ -33,6 +34,7 @@ export default function PrivacyPage() {
         <Part title="What this browser keeps">
           <p>Your language, your theme and the code format you chose, the design you are working on, and the designs you save under a name, so that you find them again. All of it stays on this device. Other people who use this browser profile can see it. A copy of this site is kept as well, so that it opens without a connection.</p>
           <p>GradientLab does not use tracking or advertising cookies.</p>
+          <DesignNote />
           <ClearSaved />
         </Part>
         <Part title="Share links">

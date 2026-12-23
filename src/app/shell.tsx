@@ -5,6 +5,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { ThemeProvider, useTheme } from "next-themes";
 import { type ReactNode, useEffect, useRef } from "react";
+import { DesignSwitch } from "@/design/DesignSwitch";
 import { t } from "@/i18n";
 import { Kit, LoadoutButton } from "@/kit";
 import { useAlive } from "@/ui/use-alive";
@@ -67,6 +68,7 @@ function PageMenu() {
       </button>
       <nav ref={menu} id="page-menu" popover="auto" className="menu page-menu" aria-label={t("Menu")} onClick={() => menu.current?.hidePopover()}>
         <PageLinks />
+        <DesignSwitch here="new" row />
       </nav>
     </>
   );
@@ -82,7 +84,7 @@ function Frame({ children }: { children: ReactNode }) {
         <div className="top-tab top-start">
           <Link href="/" className="brand" translate="no">
             {/* eslint-disable-next-line @next/next/no-img-element -- a drawing of 1 KB */}
-            <img src="/icon.svg" alt="" width={32} height={32} />
+            <img src="/kit/icons/gradientlab.svg" alt="" width={32} height={32} />
             {site.name}
           </Link>
           <nav className="top-pages" aria-label="Main">
@@ -90,6 +92,7 @@ function Frame({ children }: { children: ReactNode }) {
           </nav>
         </div>
         <div className="top-tab top-end">
+          <DesignSwitch here="new" />
           <LanguageMenu />
           <ThemeMenu />
           <PageMenu />

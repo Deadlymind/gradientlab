@@ -47,9 +47,8 @@ describe("the code of a gradient", () => {
     expect(css.indexOf("data:image/svg+xml")).toBeLessThan(css.indexOf("rgba(0, 0, 0, 0.3)"));
     expect(css.indexOf("rgba(0, 0, 0, 0.3)")).toBeLessThan(css.indexOf("#ff0000"));
     expect(vars).toContain("background: var(--gradient-grain), var(--gradient-veil), var(--gradient);");
-    expect(tailwind).not.toContain("data:");
-    expect(lacks.tailwind).toContain("left out");
-    expect([lacks.css, lacks.vars, lacks.svg]).toEqual([undefined, undefined, undefined]);
+    expect(tailwind.indexOf("data:image/svg+xml")).toBeLessThan(tailwind.indexOf("rgba(0,0,0,0.3)"));
+    expect(lacks).toEqual({});
     expect(svg).toContain('fill-opacity="0.3"');
     const [, filter] = /<filter id="([^"]+)"/.exec(svg ?? "") ?? [];
     expect(svg).toContain(`filter="url(#${filter})"`);
@@ -57,6 +56,9 @@ describe("the code of a gradient", () => {
     const inside = /url\("data:image\/svg\+xml,([^"]*)"\)/.exec(gradientCss(gradient))?.[1] ?? "";
     expect(inside).not.toMatch(/%(?![0-9A-F]{2})|#|</);
     expect(decodeURIComponent(inside)).toMatch(/^<svg .*<\/svg>$/);
+    // A class can hold neither quotation marks nor spaces, so there it is the same drawing in base64.
+    expect(tailwind).not.toMatch(/["'\s]/);
+    expect(atob(/;base64,([^)]+)\)/.exec(tailwind)?.[1] ?? "")).toBe(decodeURIComponent(inside));
   });
 
   it("says that nothing moves yet, and writes keyframes once something does", () => {
@@ -72,9 +74,14 @@ describe("the code of a gradient", () => {
     const { lacks } = getOutput({ ...state, gradient: moving });
     for (const format of ["vars", "tailwind", "svg"] as const) expect(lacks[format], format).toContain("The movement is only part of the CSS");
     expect(lacks.css).toBeUndefined();
-    expect(getOutput({ ...state, gradient: { ...moving, grain: { amount: 20, size: 1 } } }).lacks.tailwind).toContain("the movement and the grain");
-    expect(getOutput({ ...state, tool: "glass", glass: { ...state.glass, noise: 0.2 } }).lacks.tailwind).toContain("noise");
-    expect(getOutput({ ...state, tool: "glass", glass: { ...state.glass, noise: 0 } }).lacks.tailwind).toBeUndefined();
+  });
+
+  it("takes the noise of the glass along, in the classes too", () => {
+    const glass = (noise: number) => getOutput({ ...state, tool: "glass", glass: { ...state.glass, noise } });
+    const drawing = /url\("data:image\/svg\+xml,([^"]*)"\)/.exec(glass(0.2).css)?.[1] ?? "";
+    expect(atob(/ bg-\[url\(data:image\/svg\+xml;base64,([^)]+)\)\] /.exec(glass(0.2).tailwind)?.[1] ?? "")).toBe(decodeURIComponent(drawing));
+    expect(glass(0.2).lacks).toEqual({});
+    expect(glass(0).tailwind).not.toContain("url(");
   });
 
   it("gives every drawing names of its own, so that two of them can stand in one page", () => {

@@ -308,8 +308,9 @@ function cleanShape(v: unknown, d: ShapeDesign): ShapeDesign {
 }
 
 function cleanCheck(v: unknown): TextCheck {
-  const r = obj(v);
   const d = defaultCheck();
+  if (v === undefined) return d;
+  const r = obj(v);
   const text = typeof r.text === "string" ? r.text.slice(0, 80) : d.text;
   return {
     on: bool(r.on, false),
@@ -389,31 +390,50 @@ export function decodeShare(param: string): ToolData | null {
   }
 }
 
-// --- What earlier versions of the lab left in this browser ----------------------------------------
+// --- What the classic design of the lab keeps in this browser -----------------------------------------
+//
+// Both designs live at one address and share its storage. What the classic one has kept belongs to it, so it is
+// only read here. The one exception is the button that clears everything, on the privacy page.
 
-const OLD_STATE = "gradientlab:state:v1";
-const OLD_SAMPLE = "gradientlab:sampleText:v1";
-const OLD_FAVOURITES = "gradientlab:favourites:v1";
+const CLASSIC = { state: "gradientlab:state:v1", sample: "gradientlab:sampleText:v1", favourites: "gradientlab:favourites:v1" } as const;
+type Reads = Pick<Storage, "getItem">;
 
-export function readOldState(storage: Pick<Storage, "getItem">): LabState | null {
+/** A design as text without the names of its parts, which can be made up anew each time it is read. */
+export const plainText = (value: unknown): string => JSON.stringify(value, (key, inner: unknown) => (key === "id" || key === "activeId" ? undefined : inner));
+
+/** The designs in all the tools. Which tool is open, and whether a text is still the example, is no work. */
+export const workOf = ({ gradient, mesh, shadow, text, glass, shape }: LabState): string => plainText({ gradient, mesh, shadow, text: { ...text, sample: undefined }, glass, shape });
+
+/** The work that is open in the classic design, or null when nobody has done anything there. */
+export function readClassicState(storage: Reads): LabState | null {
   try {
-    const raw = storage.getItem(OLD_STATE);
+    const raw = storage.getItem(CLASSIC.state);
     if (!raw) return null;
     const state = cleanState(JSON.parse(raw));
-    // The old lab noted next to the state whether its text was still the example.
-    return state.text.text === SAMPLE_LABEL && storage.getItem(OLD_SAMPLE) === "1" ? { ...state, text: { ...state.text, sample: true } } : state;
+    // It notes next to the state whether the text is still the example.
+    if (state.text.text === SAMPLE_LABEL && storage.getItem(CLASSIC.sample) === "1") state.text.sample = true;
+    // It also keeps its own examples, as soon as it is opened. They differ from these here in one tool.
+    const examples = defaultState();
+    return workOf(state) === workOf({ ...examples, text: { ...examples.text, fontSize: 72, letterSpacing: -2 } }) ? null : state;
   } catch {
     return null;
   }
 }
 
-export function readOldFavourites(storage: Pick<Storage, "getItem">): unknown[] {
+export function readClassicFavourites(storage: Reads): unknown[] {
   try {
-    return arr(JSON.parse(storage.getItem(OLD_FAVOURITES) ?? "[]"), 500);
+    return arr(JSON.parse(storage.getItem(CLASSIC.favourites) ?? "[]"), 500);
   } catch {
     return [];
   }
 }
 
-export const forgetOldState = (storage: Pick<Storage, "removeItem">): void => [OLD_STATE, OLD_SAMPLE].forEach((key) => storage.removeItem(key));
-export const forgetOldFavourites = (storage: Pick<Storage, "removeItem">): void => storage.removeItem(OLD_FAVOURITES);
+/** Everything the classic design keeps, letter by letter, so that clearing it can be taken back. */
+export const classicSaves = (storage: Reads): Record<string, string> =>
+  Object.fromEntries(
+    Object.values(CLASSIC).flatMap((key) => {
+      const value = storage.getItem(key);
+      return value === null ? [] : [[key, value]];
+    }),
+  );
+export const clearClassicSaves = (storage: Pick<Storage, "removeItem">): void => Object.values(CLASSIC).forEach((key) => storage.removeItem(key));

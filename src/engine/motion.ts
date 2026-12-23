@@ -2,7 +2,7 @@
 import { formatColor, formatOklab, mixColors, round } from "./color";
 import type { MeshBlob, MeshDesign } from "./designs";
 import { type Motion, type MotionEase, type Moved, finishCss } from "./finish";
-import { type GradientDesign, type GradientLayer, type GradientStop, colorAt, layerCss, outputSpace, outputStops, placeOf, unitOf } from "./gradient";
+import { type GradientDesign, type GradientLayer, type GradientStop, colorAt, layerCss, outputSpace, outputStops, placeOf, sameColor, unitOf } from "./gradient";
 
 export type Side = "start" | "end";
 
@@ -173,7 +173,7 @@ class Moving {
   }
 
   color(name: string, a: { color: string; alpha: number }, b: { color: string; alpha: number }): string {
-    if (a.color.toLowerCase() === b.color.toLowerCase() && a.alpha === b.alpha) return formatColor(a.color, a.alpha);
+    if (sameColor(a, b)) return formatColor(a.color, a.alpha);
     return this.value(name, "<color>", formatColor(a.color, a.alpha), formatOklab(b.color, b.alpha));
   }
 }
@@ -181,11 +181,12 @@ class Moving {
 const percent = (v: number) => `${round(v)}%`;
 
 function movingLayer(moving: Moving, name: string, a: GradientLayer, b: GradientLayer): string {
-  const endStops = outputStops(b, true);
+  const [startStops, endStops] = [outputStops(a, true), outputStops(b, true)];
   const unit = unitOf(a);
   const length = unit === "px" ? "<length>" : "<percentage>";
   return layerCss(a, {
     every: true,
+    moving: startStops.some((stop, i) => !sameColor(stop, endStops[i])),
     angle: a.type === "radial" ? undefined : moving.value(`${name}-angle`, "<angle>", `${round(a.angle)}deg`, `${round(b.angle)}deg`),
     x: a.type === "linear" || a.x === b.x ? undefined : moving.value(`${name}-x`, "<percentage>", percent(a.x), percent(b.x)),
     y: a.type === "linear" || a.y === b.y ? undefined : moving.value(`${name}-y`, "<percentage>", percent(a.y), percent(b.y)),
@@ -212,11 +213,14 @@ export type MotionOptions = {
   always?: boolean;
 };
 
+/** A name made of a selector. With a dot or a space in it, a browser would throw the whole animation away. */
+const nameOf = (selector: string) => selector.replace(/[^\w-]+/g, "-").replace(/^-+|-+$/g, "");
+
 const list = (images: readonly string[]) => (images.length > 1 ? `\n    ${images.join(",\n    ")}` : ` ${images[0] ?? "none"}`);
 
 function write(moving: Moving, declarations: readonly string[], direct: readonly [string, string][], motion: Motion, { selector, prefix, inherits = false, always = false }: MotionOptions): string {
   const { properties } = moving;
-  const name = `${prefix ?? selector.replace(/^\W+/, "")}-moves`;
+  const name = `${prefix ?? nameOf(selector)}-moves`;
   const loop = { back: "infinite alternate", again: "infinite", once: "forwards" }[motion.loop];
   const blocks = [
     ...(properties.length ? [properties.map((one) => `@property ${one.name} { syntax: "${one.syntax}"; inherits: ${inherits}; initial-value: ${NOTHING[one.syntax]}; }`).join("\n")] : []),
@@ -229,7 +233,7 @@ function write(moving: Moving, declarations: readonly string[], direct: readonly
 
 /** The whole rule with its movement, or null when start and end are the same. */
 export function gradientMotionCss(design: GradientDesign, options: MotionOptions): string | null {
-  const prefix = options.prefix ?? options.selector.replace(/^\W+/, "");
+  const prefix = options.prefix ?? nameOf(options.selector);
   const end = gradientEnd(design);
   const moving = new Moving();
   const visible = design.layers.flatMap((layer, i) => (layer.visible && layer.stops.length ? [[layer, end.layers[i]] as const] : []));

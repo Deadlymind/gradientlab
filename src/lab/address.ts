@@ -23,5 +23,8 @@ export function readAddress({ hash, search }: Pick<Location, "hash" | "search">)
   return tool ? { kind: "tool", tool } : null;
 }
 
-/** A link with the design behind the # sign, which browsers do not send to the server. */
-export const linkTo = ({ origin, pathname }: Pick<Location, "origin" | "pathname">, item: ToolData): string => `${origin}${pathname}#d=${encodeShare(item)}`;
+/**
+ * A link with the design behind the # sign, which browsers do not send to the server. It asks for this look of the
+ * app, because the classic one does not know links of this kind.
+ */
+export const linkTo = ({ origin, pathname }: Pick<Location, "origin" | "pathname">, item: ToolData): string => `${origin}${pathname}?look=new#d=${encodeShare(item)}`;

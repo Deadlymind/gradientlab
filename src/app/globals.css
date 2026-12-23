@@ -300,6 +300,17 @@ p {
 .menu [aria-current] {
   background: var(--field);
 }
+/* The other design is not one of the pages. */
+.menu .ld-design-row {
+  position: relative;
+  margin-top: 17px;
+}
+.menu .ld-design-row::before {
+  content: "";
+  position: absolute;
+  inset: -9px 12px auto;
+  border-top: 1px solid var(--line);
+}
 .skip {
   position: fixed;
   z-index: 60;
@@ -476,7 +487,9 @@ pre {
 }
 
 @media (max-width: 860px) {
-  .top-pages {
+  /* Both stand in the menu here. */
+  .top-pages,
+  .top .ld-design {
     display: none;
   }
   .page-menu-button {

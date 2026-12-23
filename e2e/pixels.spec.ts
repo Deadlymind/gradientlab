@@ -94,7 +94,7 @@ const compare = (page: Page, one: Buffer, two: Buffer): Promise<Apart> =>
 const unclassed = (classes: string): string => {
   const plain: Record<string, string> = { "w-fit": "width: fit-content", "bg-none": "background-image: none", "bg-clip-text": "-webkit-background-clip: text; background-clip: text", "text-transparent": "color: transparent" };
   const named: Record<string, (value: string) => string> = {
-    bg: (value) => `${/gradient\(/.test(value) ? "background-image" : "background-color"}: ${value}`,
+    bg: (value) => `${/gradient\(|url\(/.test(value) ? "background-image" : "background-color"}: ${value}`,
     border: (value) => (/^[\d.]+px$/.test(value) ? `border-style: solid; border-width: ${value}` : `border-color: ${value}`),
     shadow: (value) => `box-shadow: ${value}`,
     rounded: (value) => `border-radius: ${value}`,
@@ -202,8 +202,7 @@ for (const [name, tool, design, { conic = false, grain = false } = {}] of LIGHTS
     const { note, done } = notes(`${tool} ${name}`);
     for (const [form, css] of Object.entries(codes)) {
       await show(empty, ground, css, `<div class="place ${classOf(css)}" style="inset: 0"></div>`);
-      // The grain is an address, which no class can hold. The message says so.
-      note(form, await compare(empty, shown, await picture(empty)), grain && form === "tailwind" ? ({ squares }) => squares <= 6 : same);
+      note(form, await compare(empty, shown, await picture(empty)), same);
     }
     for (const [i, file] of files.entries()) {
       await show(empty, ground, "", `<img class="place" style="left: 0; top: 0" src="${file}">`);
@@ -214,6 +213,8 @@ for (const [name, tool, design, { conic = false, grain = false } = {}] of LIGHTS
 }
 
 const MOVING: Case[] = [
+  // Blended as plain RGB, also while the colours are on their way.
+  ["to other colours", "gradient", { ...gradient(layer()), motion: { on: true, seconds: 4, ease: "linear", loop: "back", to: { s0: { color: "#ff3d8b" }, s100: { color: "#0a6f96" } } } }],
   ["turning, through other colours", "gradient", { ...gradient(layer({ space: "oklch" })), motion: { on: true, seconds: 6, ease: "ease-in-out", loop: "back", to: { one: { angle: 217 }, s0: { color: "#ff3d8b" }, s55: { pos: 30, alpha: 0.4 } } } }],
   ["smooth and repeating, from the start again", "gradient", { ...gradient(layer({ type: "radial", repeating: true, scale: 60, smooth: true })), motion: { on: true, seconds: 0.5, ease: "linear", loop: "again", to: { one: { x: 80, y: 20 }, s100: { color: "#ff9d00" } } } }],
   ["two layers with grain and a veil", "gradient", { ...gradient(layer({ id: "top", stops: [stop("#ff0000", 0, 0.7, "a1"), stop("#0000ff", 100, 0, "a2")] }), layer({ type: "conic" })), grain: { amount: 20, size: 2 }, veil: { color: "#000000", alpha: 0.2 }, motion: { on: true, seconds: 4, ease: "ease", loop: "back", to: { top: { angle: 120 }, one: { angle: 300, x: 20 }, a1: { alpha: 0 } } } }],
@@ -307,8 +308,7 @@ for (const [name, tool, design] of THINGS) {
           ? `<div class="place" style="left: ${AT}px; top: ${AT}px; width: 3000px${design.gradientOn ? "" : "; padding: calc(0.2 * 56px) calc(0.12 * 56px)"}"><div class="${classOf(css)}">${WORDS}</div></div>`
           : `<div class="place ${classOf(css)}" style="left: ${AT}px; top: ${AT}px; ${size}; ${fill.replaceAll('"', "&quot;")}"></div>`;
       await show(empty, ground, css, inside);
-      // The noise of the glass is an address too.
-      if (form !== "tailwind" || !design.noise) note(form, await compare(empty, shown, await picture(empty)), same);
+      note(form, await compare(empty, shown, await picture(empty)), same);
     }
     for (const [i, file] of files.entries()) {
       await show(empty, ground, "", `<img class="place" style="left: ${AT}px; top: ${AT}px" src="${file}">`);
@@ -379,6 +379,7 @@ for (const scheme of ["light", "dark"] as const) {
     const moving = await copied(page);
     expect(moving).toContain("@keyframes");
     await show(empty, "", moving, `<div class="place mesh" style="inset: 0"></div>`, box.width, box.height);
+    const pictures: Buffer[] = [];
     for (const at of [0, 0.4, 0.9]) {
       for (const one of [page, empty])
         await one.evaluate((share) => {
@@ -388,8 +389,11 @@ for (const scheme of ["light", "dark"] as const) {
             each.currentTime = share * Number(each.effect?.getTiming().duration);
           }
         }, at);
-      note(`moving, at ${at}`, await compare(empty, await stage(page, size.width, size.height), await picture(empty, size.width, size.height)), same);
+      pictures.push(await stage(page, size.width, size.height));
+      note(`moving, at ${at}`, await compare(empty, pictures[pictures.length - 1], await picture(empty, size.width, size.height)), same);
     }
     done();
+    // It does move.
+    expect((await compare(empty, pictures[0], pictures[1])).mean).toBeGreaterThan(5);
   });
 }

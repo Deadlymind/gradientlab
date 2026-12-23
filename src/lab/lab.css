@@ -956,11 +956,22 @@
   outline: 1.5px solid var(--edge);
   outline-offset: -1.5px;
 }
+/* The room in which it can be taken: larger than what is seen, up to the room of the next one. */
 .stop {
+  --start: max(-25px, var(--from));
   position: absolute;
   z-index: 1;
-  top: 6px;
-  left: calc(var(--at) * 100%);
+  top: -2px;
+  left: calc(var(--at) * 100% + var(--start));
+  width: calc(min(25px, var(--to)) - var(--start));
+  height: 50px;
+  cursor: grab;
+  touch-action: none;
+}
+.stop-dot {
+  position: absolute;
+  top: 8px;
+  left: calc(-1 * var(--start));
   width: 34px;
   height: 34px;
   margin-left: -17px;
@@ -968,20 +979,13 @@
   border-radius: 50%;
   outline: 2px solid #1b1430;
   background: linear-gradient(var(--paint), var(--paint)), repeating-conic-gradient(#ffffff 0 25%, #c9c2da 0 50%) 0 0 / 10px 10px;
-  cursor: grab;
-  touch-action: none;
 }
-/* Two stops in one place make a hard edge. Each then shows the side it paints, so that both can be taken. */
-.stop:not(:active) {
-  clip-path: inset(-24px calc(50% - var(--to-px, var(--to, 9) * 100cqw)) -24px calc(50% + var(--from-px, var(--from, 9) * -100cqw)));
+/* Two stops in one place make a hard edge. Each then shows the side it paints. */
+.stop:not(:active) .stop-dot {
+  clip-path: inset(-24px calc(50% - var(--to)) -24px calc(50% + var(--from)));
 }
-/* A larger place to take it by, and a mark down to the scale. */
-.stop::before {
-  content: "";
-  position: absolute;
-  inset: -8px;
-}
-.stop::after {
+/* A mark down to the scale. */
+.stop-dot::after {
   content: "";
   position: absolute;
   top: calc(100% + 5px);
@@ -996,13 +1000,18 @@
 }
 .stop[data-chosen] {
   z-index: 2;
-  top: 2px;
+}
+.stop[data-chosen] .stop-dot {
+  top: 4px;
   width: 42px;
   height: 42px;
   margin-left: -21px;
   outline-width: 3px;
 }
 .stop:focus-visible {
+  outline: none;
+}
+.stop:focus-visible .stop-dot {
   outline: 5px solid #1b1430;
   outline-offset: 0;
   box-shadow: 0 0 0 9px #ffffff;
@@ -1642,6 +1651,10 @@ p.btn-long {
   is out of reach.
 */
 @media (max-width: 960px) {
+  /* Also said by the lab itself: while the page is still arriving, a browser may not have asked :has() yet. */
+  .lab {
+    --stage: max(240px, 34svh);
+  }
   :root:has(.lab) {
     --stage: max(240px, 34svh);
     --k-toast-align: center;
@@ -1939,6 +1952,9 @@ p.btn-long {
   }
 }
 @media (max-width: 960px) and (max-height: 520px) {
+  .lab {
+    --stage: 58svh;
+  }
   :root:has(.lab) {
     --stage: 58svh;
     scroll-padding-bottom: 12px;

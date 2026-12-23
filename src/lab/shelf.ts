@@ -2,8 +2,8 @@
 // The saved designs of this browser. They live in the kit's store on this device, and every tab shows the same.
 import { useSyncExternalStore } from "react";
 import { type Saved, cleanSaved, mergeSaved } from "@/engine/saved";
-import { type ToolData, forgetOldFavourites, readOldFavourites } from "@/engine/state";
-import { readKey, removeKeys, writeKey } from "@/kit";
+import { type ToolData, plainText, readClassicFavourites } from "@/engine/state";
+import { fromClassic, readKey, removeKeys, writeKey } from "@/kit";
 
 const KEY = "saved-designs";
 
@@ -27,15 +27,16 @@ const publish = (next: Shelf) => {
   for (const listener of listeners) listener();
 };
 
-/** What is stored, together with the favourites of the lab before this one. */
+/** What is stored, and what has been saved in the classic design since the last time. There it stays as it is. */
 async function stored(): Promise<Saved[]> {
   const list = cleanSaved(await readKey<unknown>(KEY));
-  const old = cleanSaved(readOldFavourites(localStorage));
-  if (!old.length) return list;
-  const merged = mergeSaved(list, old).list;
-  await writeKey(KEY, merged);
-  forgetOldFavourites(localStorage);
-  return merged;
+  const { news, taken } = fromClassic("designs", cleanSaved(readClassicFavourites(localStorage)), plainText);
+  if (!news.length) return list;
+  const merged = mergeSaved(list, news);
+  await writeKey(KEY, merged.list);
+  // What a full shelf has no room for stays news.
+  if (!merged.full) taken();
+  return merged.list;
 }
 
 let last: Promise<unknown> = Promise.resolve();
@@ -71,7 +72,6 @@ export async function changeShelf(change: (list: readonly Saved[]) => readonly S
 
 export async function clearShelf(): Promise<void> {
   await inTurn(() => removeKeys([KEY]));
-  forgetOldFavourites(localStorage);
   publish({ list: [], ready: true, refused: false });
   channel?.postMessage("changed");
 }

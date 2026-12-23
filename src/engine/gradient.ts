@@ -105,24 +105,21 @@ export function colorAt(layer: GradientLayer, pos: number): { color: string; alp
   return { color: rgbToHex(v[0], v[1], v[2]), alpha: round(v[3], 2) };
 }
 
-/** Inserts `perSegment` blended stops between each pair of stops. With `every` also where they change nothing. */
-export function subdivide(stops: FlatStop[], perSegment: number, space: Space, hue: Hue, ease: (t: number) => number, minSpan = 0.01, every = false): FlatStop[] {
-  const out: FlatStop[] = [];
-  stops.forEach((stop, i) => {
-    out.push(stop);
+export const sameColor = (a: Omit<FlatStop, "pos">, b: Omit<FlatStop, "pos">): boolean => a.color.toLowerCase() === b.color.toLowerCase() && a.alpha === b.alpha;
+
+/** Inserts blended stops between each pair of stops. With `every` also where they change nothing. */
+function smoothed(stops: readonly FlatStop[], perSegment: number, ease: (t: number) => number, every: boolean): FlatStop[] {
+  return stops.flatMap((stop, i) => {
     const next = stops[i + 1];
-    if (!next || (!every && next.pos - stop.pos < minSpan)) return;
-    // Two equal colours are flat, except in OKLCH with the longer hue arc, which runs a full colour circle between them.
-    if (!every && next.color.toLowerCase() === stop.color.toLowerCase() && next.alpha === stop.alpha && !(space === "oklch" && hue === "longer")) return;
-    const a = toSpace(stop.color, stop.alpha, space);
-    const b = toSpace(next.color, next.alpha, space);
-    for (let k = 1; k <= perSegment; k++) {
-      const t = k / (perSegment + 1);
-      const v = fromSpace(mixSpace(a, b, ease(t), space, hue), space);
-      out.push({ color: rgbToHex(v[0], v[1], v[2]), alpha: round(v[3], 3), pos: stop.pos + (next.pos - stop.pos) * t });
-    }
+    if (!next || (!every && (next.pos - stop.pos < 0.01 || sameColor(stop, next)))) return [stop];
+    const [a, b] = [toSpace(stop.color, stop.alpha, "oklch"), toSpace(next.color, next.alpha, "oklch")];
+    const between = Array.from({ length: perSegment }, (_, k): FlatStop => {
+      const t = (k + 1) / (perSegment + 1);
+      const v = fromSpace(mixSpace(a, b, ease(t), "oklch"), "oklch");
+      return { color: rgbToHex(v[0], v[1], v[2]), alpha: round(v[3], 3), pos: stop.pos + (next.pos - stop.pos) * t };
+    });
+    return [stop, ...between];
   });
-  return out;
 }
 
 /**
@@ -132,7 +129,7 @@ export function subdivide(stops: FlatStop[], perSegment: number, space: Space, h
 export function outputStops(layer: GradientLayer, every = false): FlatStop[] {
   const base: FlatStop[] = sortedStops(layer).map((s) => ({ color: s.color, alpha: s.alpha, pos: s.pos }));
   if (!layer.smooth) return base;
-  return subdivide(base, Math.max(1, Math.round(layer.smoothSteps)), "oklch", "shorter", EASE_FN[layer.ease], 0.01, every);
+  return smoothed(base, Math.max(1, Math.round(layer.smoothSteps)), EASE_FN[layer.ease], every);
 }
 
 /** The interpolation space the browser uses between the output stops. */
@@ -149,6 +146,8 @@ export type LayerCssOptions = {
   x?: string;
   y?: string;
   every?: boolean;
+  /** Whether a colour changes while somebody watches. */
+  moving?: boolean;
 };
 
 /** The unit that the positions of a layer are written in. A conic gradient has no pixels. */
@@ -166,7 +165,8 @@ export function layerCss(layer: GradientLayer, options: LayerCssOptions = {}): s
     })
     .join(", ");
   const space = outputSpace(layer);
-  const method = space === "srgb" ? "" : `in ${space}${space === "oklch" && layer.hue !== "shorter" ? ` ${layer.hue} hue` : ""}`;
+  // A colour that moves is no plain RGB colour any more, and between such colours a browser blends in OKLab unless told otherwise.
+  const method = space === "srgb" ? (options.moving ? "in srgb" : "") : `in ${space}${space === "oklch" && layer.hue !== "shorter" ? ` ${layer.hue} hue` : ""}`;
   const at = layer.x === 50 && layer.y === 50 && !options.x && !options.y ? "" : `at ${options.x ?? `${round(layer.x)}%`} ${options.y ?? `${round(layer.y)}%`}`;
   let head: string[];
   if (layer.type === "linear") head = [options.angle ?? `${round(layer.angle)}deg`, method];

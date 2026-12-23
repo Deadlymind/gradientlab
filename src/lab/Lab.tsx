@@ -7,9 +7,9 @@ import type { Side } from "@/engine/motion";
 import { type Format, getOutput } from "@/engine/output";
 import { surprise } from "@/engine/random";
 import { mergeSaved, readSaved } from "@/engine/saved";
-import { type LabState, TOOLS, TOOL_LABELS, type ToolData, type ToolId, applyToolData, asNew, cleanState, defaultState, forgetOldState, readOldState } from "@/engine/state";
+import { type LabState, TOOLS, TOOL_LABELS, type ToolData, type ToolId, applyToolData, asNew, cleanState, defaultState, readClassicState, workOf } from "@/engine/state";
 import { plural, t } from "@/i18n";
-import { copy, isWriting, toast, useCommands, useDraft, useHistory, useIntake } from "@/kit";
+import { copy, isWriting, toast, useClassicWork, useCommands, useDraft, useHistory, useIntake } from "@/kit";
 import { StrokeProvider } from "@/ui/stroke";
 import { useLocale } from "@/use-locale";
 import { linkTo, readAddress } from "./address";
@@ -51,15 +51,6 @@ const LONGEST_CSS = 200_000;
 /** The design that is open. A sample text goes out as it stands on the screen. */
 const openDesign = (state: LabState): ToolData =>
   state.tool === "text" && state.text.sample ? { tool: "text", data: { ...state.text, text: t(SAMPLE_LABEL), sample: false } } : ({ tool: state.tool, data: state[state.tool] } as ToolData);
-
-/** Some browsers refuse even to be asked. */
-const oldState = (): LabState | null => {
-  try {
-    return readOldState(localStorage);
-  } catch {
-    return null;
-  }
-};
 
 export function Lab() {
   useLocale();
@@ -146,13 +137,26 @@ export function Lab() {
 
   // --- What is kept, and what a link asks for ------------------------------------------------
   const untouched = state === first && !history.canUndo && !history.canRedo;
-  const { ready, savedAt, refused } = useDraft<LabState>("lab", untouched ? null : state, (stored) => reset(cleanState(stored)));
+  const { ready, refused } = useDraft<LabState>("lab", untouched ? null : state, (stored) => reset(cleanState(stored)));
+  useClassicWork("lab", {
+    ready,
+    empty: untouched,
+    read: () => {
+      const work = readClassicState(localStorage);
+      return work && workOf(work);
+    },
+    open: () => {
+      const work = readClassicState(localStorage);
+      if (!work) return;
+      setSide("start");
+      setPart("");
+      // Before anything has been done here there is nothing to go back to.
+      if (untouched) reset(work);
+      else set(() => work);
+    },
+  });
   useEffect(() => {
     if (!ready) return;
-    if (savedAt === null) {
-      const old = oldState();
-      if (old) reset(old);
-    }
     const answer = () => {
       const asked = readAddress(window.location);
       if (!asked) return;
@@ -165,15 +169,16 @@ export function Lab() {
         if (asked.kind === "design") toast("Opened the design from the link", { id: "link", action: { label: "Undo", onClick: undo } });
       }
     };
-    answer();
+    // The work from the classic design opens first. A link replaces only what is in its own tool.
+    const timer = setTimeout(answer);
     window.addEventListener("hashchange", answer);
-    return () => window.removeEventListener("hashchange", answer);
+    return () => {
+      clearTimeout(timer);
+      window.removeEventListener("hashchange", answer);
+    };
     // Only once the store has answered. What it says later is about our own writing.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ready]);
-  useEffect(() => {
-    if (savedAt) forgetOldState(localStorage);
-  }, [savedAt]);
 
   // --- Files and pasted code -------------------------------------------------------------------
   const showCss = useCallback(

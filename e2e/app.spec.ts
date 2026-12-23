@@ -602,21 +602,22 @@ test("the message names what a form has to leave out", async ({ page }) => {
   expect(await copied(page)).toContain("feTurbulence");
   await expect(message).toContainText("CSS copied");
   await expect(message).not.toContainText("still design");
-  for (const [value, button, says] of [["tailwind", "Copy Tailwind", "still design without its grain"], ["vars", "Copy variables", "This is the still design"], ["svg", "Copy SVG", "This is the still design"]] as const) {
+  for (const [value, button] of [["tailwind", "Copy Tailwind"], ["vars", "Copy variables"], ["svg", "Copy SVG"]] as const) {
     await format.selectOption(value);
     expect(await copied(page, button)).not.toContain("@keyframes");
-    await expect(message).toContainText(says);
+    await expect(message).toContainText("This is the still design");
   }
   await page.getByRole("button", { name: "Code", exact: true }).click();
   await format.selectOption("tailwind");
-  await expect(page.locator(".plate")).toContainText("still design without its grain");
+  await expect(page.locator(".plate")).toContainText("This is the still design");
 });
 
 test("a link carries the design past the server, and old links still open", async ({ page, context }) => {
   await open(page, "/lab/?preset=Peach%20Fizz");
   await expect.poll(() => paintOf(light(page))).toContain("rgb(255, 236, 210)");
   await page.getByRole("button", { name: "Link", exact: true }).click();
-  await expect.poll(() => clipboard(page)).toContain("/lab/#d=");
+  // It asks for this design of the app, because the classic one does not know such links.
+  await expect.poll(() => clipboard(page)).toContain("/lab/?look=new#d=");
   const link = await clipboard(page);
   /** Leaves another design in this browser, so that only the link can bring the first one back. */
   const keepAnother = async () => {
@@ -634,7 +635,7 @@ test("a link carries the design past the server, and old links still open", asyn
   const other = await context.newPage();
   const asked: string[] = [];
   other.on("request", (request) => asked.push(request.url()));
-  await other.goto(new URL(link).pathname + new URL(link).hash);
+  await other.goto(new URL(link).pathname + new URL(link).search + new URL(link).hash);
   await settle(other);
   await expect.poll(() => paintOf(light(other))).toContain("rgb(255, 236, 210)");
   expect(asked.filter((address) => address.includes("d="))).toEqual([]);
@@ -650,18 +651,67 @@ test("a link carries the design past the server, and old links still open", asyn
   await expect(old.locator(".k-toasts")).toContainText("This link is damaged");
 });
 
-test("the work and the favourites of the lab before this one are taken over", async ({ page }) => {
+test("the work and the favourites of the classic design are taken over, and stay there as they are", async ({ page }) => {
+  /** What the classic design writes: one gradient with this angle, and favourites with these names. */
+  const work = (angle: number, ...names: string[]) =>
+    page.evaluate(
+      ([angle, names]) => {
+        const layer = { type: "linear", angle, stops: [{ id: "a", color: "#112233", alpha: 1, pos: 0 }, { id: "b", color: "#ddeeff", alpha: 1, pos: 100 }] };
+        localStorage.setItem("gradientlab:state:v1", JSON.stringify({ tool: "gradient", gradient: { layers: [layer] } }));
+        localStorage.setItem("gradientlab:favourites:v1", JSON.stringify(names.map((name, i) => ({ id: name, name, at: 1700000000000 + i, tool: "gradient", data: { layers: [layer] } }))));
+      },
+      [angle, names] as const,
+    );
+  const classic = () => page.evaluate(() => Object.entries(localStorage).filter(([key]) => key.startsWith("gradientlab:")));
+  const shelf = page.locator(".shelf li");
   await page.goto("/faq/");
-  await page.evaluate(() => {
-    const layer = { type: "linear", angle: 45, stops: [{ id: "a", color: "#112233", alpha: 1, pos: 0 }, { id: "b", color: "#ddeeff", alpha: 1, pos: 100 }] };
-    localStorage.setItem("gradientlab:state:v1", JSON.stringify({ tool: "gradient", gradient: { layers: [layer] } }));
-    localStorage.setItem("gradientlab:favourites:v1", JSON.stringify([{ id: "old", name: "An old one", at: 1700000000000, tool: "gradient", data: { layers: [layer] } }]));
-  });
+  await work(45, "An old one");
+  const before = await classic();
   await open(page);
   await expect.poll(() => paintOf(light(page))).toContain("45deg");
   await page.getByRole("button", { name: "Save", exact: true }).click();
-  await expect(page.locator(".shelf").getByText("An old one")).toBeVisible();
-  await expect.poll(() => page.evaluate(() => Object.keys(localStorage).filter((key) => key.startsWith("gradientlab:")))).toEqual([]);
+  await expect(shelf).toHaveCount(1);
+  await expect(shelf).toContainText("An old one");
+  await page.getByRole("spinbutton", { name: "Angle", exact: true }).fill("12");
+  await page.waitForTimeout(1200);
+  expect(await classic()).toEqual(before);
+
+  // Back there something else is made. Here is work of its own now, so the other one is only offered.
+  await page.goto("/faq/");
+  await work(222, "An old one", "A new one");
+  await open(page);
+  const offer = page.locator(".k-toast", { hasText: "You also changed this in the classic design." });
+  await expect(offer).toBeVisible();
+  await expect.poll(() => paintOf(light(page))).toContain("12deg");
+  await offer.getByRole("button", { name: "Open that version" }).click();
+  await expect.poll(() => paintOf(light(page))).toContain("222deg");
+  await page.getByRole("button", { name: "Undo", exact: true }).first().click();
+  await expect.poll(() => paintOf(light(page))).toContain("12deg");
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(shelf).toHaveCount(2);
+
+  // What is deleted here does not come back, and once taken over nothing comes twice.
+  await shelf.filter({ hasText: "An old one" }).getByRole("button", { name: /Delete/ }).click();
+  await expect(shelf).toHaveCount(1);
+  await page.waitForTimeout(1200);
+  await page.reload();
+  await settle(page);
+  await expect(offer).toHaveCount(0);
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(shelf).toHaveCount(1);
+  expect(await classic()).toHaveLength(2);
+
+  // Clearing everything means the classic design too, and can be taken back.
+  const last = await classic();
+  await page.goto("/privacy/");
+  await settle(page);
+  await expect(page.locator(".kept")).toContainText("What you made in the classic design");
+  await page.getByRole("button", { name: "Clear saved work" }).click();
+  await expect(page.locator(".kept")).toContainText("Right now this browser keeps nothing of yours.");
+  expect(await classic()).toEqual([]);
+  await page.locator(".k-toast").getByRole("button", { name: "Undo" }).click();
+  await expect(page.locator(".kept")).toContainText("What you made in the classic design");
+  expect(await classic()).toEqual(last);
 });
 
 test("the text check measures the headline and can make it readable", async ({ page }) => {
@@ -757,15 +807,15 @@ test("on a phone the design stays in sight while a value is changed", async ({ p
 });
 
 test("the words on the glass can be read on every backdrop", async ({ page }) => {
+  await page.setViewportSize(sizes.desktop);
   await open(page, "/lab/?tool=glass");
   const card = page.locator(".glass-card");
-  await expect(card).toHaveCSS("color", "rgb(255, 255, 255)");
-  // Nearly white behind it.
-  await page.getByRole("button", { name: "Shapes", exact: true }).click();
-  await expect(card).toHaveCSS("color", "rgb(15, 23, 42)");
-  await shoot(page, "lab-glass-shapes");
-  await page.getByRole("button", { name: "Sunset", exact: true }).click();
-  await expect(card).toHaveCSS("color", "rgb(255, 255, 255)");
+  // White has 2.8:1 and 3:1 on the first two, 1.1:1 on the shapes, which are nearly white, and on the grid more than the dark colour.
+  for (const [backdrop, colour] of [["Aurora", "rgb(255, 255, 255)"], ["Sunset", "rgb(255, 255, 255)"], ["Shapes", "rgb(15, 23, 42)"], ["Grid", "rgb(255, 255, 255)"]]) {
+    await page.getByRole("button", { name: backdrop, exact: true }).click();
+    await expect(card).toHaveCSS("color", colour);
+    if (backdrop === "Shapes") await shoot(page, "lab-glass-shapes");
+  }
 });
 
 test("every other tool writes what it shows", async ({ page }) => {

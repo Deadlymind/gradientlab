@@ -119,6 +119,27 @@ describe("the CSS of a movement", () => {
     expect(css).toContain("--gradient-stop-1: oklab(62.8% 0.2249 0.1258);");
   });
 
+  it("says in which space the colours are blended, because a colour on its way is no plain RGB colour any more", () => {
+    // Without the word a browser takes OKLab as soon as one of the colours is an oklab() one.
+    const recoloured = (space: "srgb" | "oklch", smooth = false) => {
+      const start = makeGradient([{ ...design.layers[0], space, smooth }]);
+      const end = gradientEnd(start);
+      return gradientMotionCss(writeGradient(start, { ...end, layers: end.layers.map((layer) => ({ ...layer, stops: layer.stops.map((stop) => (stop.id === "s2" ? { ...stop, color: "#ff0000" } : stop)) })) }, "end"), selector);
+    };
+    expect(recoloured("srgb")).toContain("linear-gradient(90deg in srgb, #0037ff 0%, var(--gradient-stop-2) 100%)");
+    expect(recoloured("srgb", true)).toContain("linear-gradient(90deg in srgb, ");
+    expect(recoloured("oklch")).toContain("linear-gradient(90deg in oklch, ");
+    // Where only the direction moves, nothing has to be said.
+    expect(gradientMotionCss(turned(270), selector)).not.toContain("in srgb");
+  });
+
+  it("gives the movement a name that CSS accepts, whatever the rule applies to", () => {
+    const nameFor = (rule: string) => /@keyframes (.+) \{/.exec(gradientMotionCss(turned(270), { selector: rule }) ?? "")?.[1];
+    expect(nameFor(".gradient")).toBe("gradient-moves");
+    expect(nameFor(".hero.dawn")).toBe("hero-dawn-moves");
+    expect(nameFor("#light > .wide")).toBe("light-wide-moves");
+  });
+
   it("moves every extra stop of the smooth mode, also when a state has two equal colours", () => {
     const smooth = { ...design, layers: [{ ...design.layers[0], smooth: true, smoothSteps: 3 }] };
     const end = gradientEnd(smooth);

@@ -8,7 +8,8 @@ describe("links to the lab", () => {
   it("carry the design where no server sees it, and bring it back", () => {
     const link = linkTo({ origin: "https://example.com", pathname: "/lab/" }, { tool: "mesh", data: state.mesh });
     const { hash, search } = new URL(link);
-    expect(search).toBe("");
+    // The server learns which look of the app is asked for, and nothing else.
+    expect(search).toBe("?look=new");
     expect(readAddress({ hash, search })).toEqual({ kind: "design", item: { tool: "mesh", data: state.mesh } });
   });
 

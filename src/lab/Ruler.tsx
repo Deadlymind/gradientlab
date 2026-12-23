@@ -20,28 +20,24 @@ const magnet = (pos: number) => {
   return Math.abs(pos - near) < 0.4 ? near : Math.round(pos * 10) / 10;
 };
 
-/** How wide a stop is, and how far around it a press still counts. */
+/** How wide a stop is, and how far around its middle a press still counts, as in the style sheet. */
 const WIDE = 34;
-const REACH = 22;
+const REACH = 25;
 
 /**
- * A hard edge is two stops in one place. Stops that come so close share the room between them: each keeps
- * the side it paints, and more than two in one place get a slice each. Gives where the room of each stop ends,
- * as a share of the line and in pixels from its middle.
+ * Where a stop can be taken. A hard edge is two stops in one place, so stops that come close share the room between
+ * them: each keeps the side it paints, and more than two in one place get a slice each. The room is the real box of
+ * the button, because a browser leads a finger to the button whose box is the nearest.
  */
-function sharedRoom(order: readonly GradientStop[]): CSSProperties[] {
-  return order.map((stop, i) => {
-    const together = order.filter((one) => one.pos === stop.pos);
-    const [turn, last] = [together.indexOf(stop), together.length - 1];
-    const slice = (at: number) => `${Math.round(((at / together.length) * WIDE - WIDE / 2) * 10) / 10}px`;
-    const [before, after] = [order[i - 1], order[i + 1]];
-    return {
-      "--from": before && turn === 0 ? (stop.pos - before.pos) / 200 : undefined,
-      "--to": after && turn === last ? (after.pos - stop.pos) / 200 : undefined,
-      "--from-px": turn > 0 ? slice(turn) : undefined,
-      "--to-px": turn < last ? slice(turn + 1) : undefined,
-    } as CSSProperties;
-  });
+function roomOf(order: readonly GradientStop[], i: number): CSSProperties {
+  const stop = order[i];
+  const together = order.filter((one) => one.pos === stop.pos);
+  const [turn, last] = [together.indexOf(stop), together.length - 1];
+  const slice = (at: number) => `${Math.round(((at / together.length) * WIDE - WIDE / 2) * 10) / 10}px`;
+  /** Half the way to a neighbour. Where there is none, the reach is the end. */
+  const half = (other: GradientStop | undefined) => (other ? (other.pos - stop.pos) / 2 : undefined);
+  const [before, after] = [half(order[i - 1]) ?? -100, half(order[i + 1]) ?? 100];
+  return { "--at": stop.pos / 100, "--from": turn > 0 ? slice(turn) : `${before}cqw`, "--to": turn < last ? slice(turn + 1) : `${after}cqw` } as CSSProperties;
 }
 
 type StopProps = { stop: GradientStop; chosen: boolean; room: CSSProperties; onChoose: () => void; onMove: (pos: number) => void; /** It was pressed and let go without being moved. */ onPress: (clientX: number) => void; onRemove: () => void };
@@ -50,9 +46,10 @@ function Stop({ stop, chosen, room, onChoose, onMove, onPress, onRemove }: StopP
   /** Where it was pressed, until it moves. */
   const still = useRef<number | null>(null);
   const down = (event: PointerEvent<HTMLButtonElement>) => {
-    if (event.button) return;
-    const box = event.currentTarget.getBoundingClientRect();
-    held.current = box.left + box.width / 2 - event.clientX;
+    const line = event.currentTarget.offsetParent?.getBoundingClientRect();
+    still.current = null;
+    if (event.button || !line) return;
+    held.current = line.left + (stop.pos / 100) * line.width - event.clientX;
     still.current = event.clientX;
     event.currentTarget.setPointerCapture(event.pointerId);
     onChoose();
@@ -65,9 +62,10 @@ function Stop({ stop, chosen, room, onChoose, onMove, onPress, onRemove }: StopP
     still.current = null;
     onMove(clamp(magnet(((event.clientX + held.current - line.left) / line.width) * 100), 0, 100));
   };
-  const up = () => {
+  // Only now, because a finger gives the button the focus after it was lifted.
+  const click = () => {
     if (still.current !== null) onPress(still.current);
-    held.current = still.current = null;
+    still.current = null;
   };
   const press = (event: KeyboardEvent<HTMLButtonElement>) => {
     const step = { ArrowLeft: -1, ArrowDown: -1, ArrowRight: 1, ArrowUp: 1 }[event.key];
@@ -85,7 +83,7 @@ function Stop({ stop, chosen, room, onChoose, onMove, onPress, onRemove }: StopP
       role="slider"
       className="stop"
       data-chosen={chosen || undefined}
-      style={{ ...room, "--at": stop.pos / 100, "--paint": formatColor(stop.color, stop.alpha) } as CSSProperties}
+      style={{ ...room, "--paint": formatColor(stop.color, stop.alpha) } as CSSProperties}
       aria-label={t("Colour stop {color}", { color: stop.color })}
       aria-valuemin={0}
       aria-valuemax={100}
@@ -94,10 +92,13 @@ function Stop({ stop, chosen, room, onChoose, onMove, onPress, onRemove }: StopP
       onFocus={onChoose}
       onPointerDown={down}
       onPointerMove={move}
-      onPointerUp={up}
+      onPointerUp={() => (held.current = null)}
       onPointerCancel={() => (held.current = still.current = null)}
+      onClick={click}
       onKeyDown={press}
-    />
+    >
+      <span className="stop-dot" />
+    </button>
   );
 }
 
@@ -158,7 +159,6 @@ export function Ruler({ layer, onChange }: { layer: GradientLayer; onChange: Edi
     setPart(here[(at + 1) % here.length].id);
     focusNext();
   };
-  const room = sharedRoom(order);
   return (
     <div className="ruler">
       <div ref={line} className="ruler-line" dir="ltr" onPointerDownCapture={() => void (last.current.before = stop.id)}>
@@ -171,7 +171,7 @@ export function Ruler({ layer, onChange }: { layer: GradientLayer; onChange: Edi
             key={one.id}
             stop={one}
             chosen={one.id === stop.id}
-            room={room[i]}
+            room={roomOf(order, i)}
             onChoose={() => setPart(one.id)}
             onPress={pressed}
             onMove={(pos) => onChange((now) => ({ ...now, stops: now.stops.map((each) => (each.id === one.id ? { ...each, pos } : each)) }), `stop-${one.id}`)}

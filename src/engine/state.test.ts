@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { cleanState, cleanToolData, decodeShare, defaultState, encodeShare, readOldFavourites, readOldState } from "./state";
+import { classicSaves, cleanState, cleanToolData, clearClassicSaves, decodeShare, defaultCheck, defaultState, encodeShare, plainText, readClassicFavourites, readClassicState, workOf } from "./state";
 import { cleanSaved } from "./saved";
 
 const state = defaultState();
@@ -52,12 +52,45 @@ describe("the state of the lab", () => {
     expect(alpha({ color: "url(//x)", alpha: 0.6 })).toEqual(["auto", 1]);
   });
 
-  it("takes over what the old lab kept in this browser", () => {
+  it("reads what the classic design keeps in this browser", () => {
     const store = (entries: Record<string, string>) => ({ getItem: (key: string) => entries[key] ?? null });
-    expect(readOldState(store({}))).toBeNull();
-    expect(readOldState(store({ "gradientlab:state:v1": "{oops" }))).toBeNull();
-    const old = readOldState(store({ "gradientlab:state:v1": JSON.stringify({ tool: "shadow", shadow: { elevation: 77 }, text: { text: "Gradient Lab" } }), "gradientlab:sampleText:v1": "1" }));
-    expect(old).toMatchObject({ tool: "shadow", shadow: { elevation: 77 }, text: { sample: true } });
-    expect(cleanSaved(readOldFavourites(store({ "gradientlab:favourites:v1": JSON.stringify([{ id: "1", name: "Mine", at: 5, tool: "glass", data: { blur: 3 } }]) })))).toMatchObject([{ name: "Mine", tool: "glass", data: { blur: 3 } }]);
+    expect(readClassicState(store({}))).toBeNull();
+    expect(readClassicState(store({ "gradientlab:state:v1": "{oops" }))).toBeNull();
+    const work = readClassicState(store({ "gradientlab:state:v1": JSON.stringify({ tool: "shadow", shadow: { elevation: 77 }, text: { text: "Gradient Lab" } }), "gradientlab:sampleText:v1": "1" }));
+    expect(work).toMatchObject({ tool: "shadow", shadow: { elevation: 77 }, text: { sample: true }, check: defaultCheck() });
+    expect(cleanSaved(readClassicFavourites(store({ "gradientlab:favourites:v1": JSON.stringify([{ id: "1", name: "Mine", at: 5, tool: "glass", data: { blur: 3 } }]) })))).toMatchObject([{ name: "Mine", tool: "glass", data: { blur: 3 } }]);
+  });
+
+  it("does not take the examples of the classic design for work", () => {
+    // It keeps them as soon as it is opened, with new names for all parts, and in one tool other values than these here.
+    const examples = { ...defaultState(), check: undefined, from: undefined };
+    const kept = (change: (state: typeof examples) => void) => {
+      const state = structuredClone({ ...examples, text: { ...examples.text, fontSize: 72, letterSpacing: -2 } });
+      state.gradient.layers[0].id = "other";
+      state.gradient.activeId = "other";
+      change(state);
+      return readClassicState({ getItem: (key) => (key === "gradientlab:state:v1" ? JSON.stringify(state) : null) });
+    };
+    expect(kept(() => undefined)).toBeNull();
+    // Only looked at another tool.
+    expect(kept((state) => void (state.tool = "glass"))).toBeNull();
+    expect(kept((state) => void (state.glass.blur = 15))).toMatchObject({ glass: { blur: 15 } });
+    expect(kept((state) => void (state.text.text = "Mine"))).toMatchObject({ text: { text: "Mine" } });
+  });
+
+  it("knows the same work again, whatever its parts are called and whichever tool is open", () => {
+    const again = cleanState(JSON.parse(JSON.stringify(state).replace(/"id":"(\w+)"/g, '"id":"x$1"')));
+    expect(workOf({ ...again, tool: "mesh" })).toBe(workOf(state));
+    expect(workOf({ ...state, glass: { ...state.glass, blur: 3 } })).not.toBe(workOf(state));
+    expect(plainText([{ id: "a", name: "Mine" }])).toBe(plainText([{ id: "b", name: "Mine" }]));
+  });
+
+  it("gives back letter by letter what was cleared", () => {
+    const kept = new Map([["gradientlab:state:v1", "{ odd }"], ["gradientlab:favourites:v1", "[]"], ["gradientlab:format", "svg"], ["theme", "dark"]]);
+    const storage = { getItem: (key: string) => kept.get(key) ?? null, removeItem: (key: string) => void kept.delete(key) };
+    const saves = classicSaves(storage);
+    expect(saves).toEqual({ "gradientlab:state:v1": "{ odd }", "gradientlab:favourites:v1": "[]" });
+    clearClassicSaves(storage);
+    expect([...kept.keys()]).toEqual(["gradientlab:format", "theme"]);
   });
 });

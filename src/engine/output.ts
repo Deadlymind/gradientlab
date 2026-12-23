@@ -1,7 +1,7 @@
 /** The code of a design in every format the lab offers. */
 import { formatColor, hexToRgb, round } from "./color";
 import { FONT_STACKS, TEXT_ROOM, clipCss, clipSvg, glassParts, meshLayers, radiusCss } from "./designs";
-import { type Finish, grainUrl, veilCss } from "./finish";
+import { type Finish, finishCss, grainUrl, veilCss } from "./finish";
 import { type GradientLayer, layerCss, visibleLayers } from "./gradient";
 import { gradientMotionCss, meshMotionCss } from "./motion";
 import { activeShadows, dropShadowCss, shadowCss, textShadowCss } from "./shadow";
@@ -23,8 +23,12 @@ export type Output = {
   notes: Partial<Record<Format, readonly string[]>>;
 };
 
-/** Tailwind arbitrary values use underscores for spaces. */
-const tw = (value: string) => value.replace(/,\s+/g, ",").replace(/\s+/g, "_");
+/** A class has no room for spaces and quotation marks. Tailwind reads underscores as spaces, and the drawing of the grain goes in as base64. */
+const tw = (value: string) =>
+  value
+    .replace(/url\("data:image\/svg\+xml,([^"]+)"\)/g, (_, drawing: string) => `url(data:image/svg+xml;base64,${btoa(decodeURIComponent(drawing))})`)
+    .replace(/,\s+/g, ",")
+    .replace(/\s+/g, "_");
 
 const block = (selector: string, lines: (string | false | null | undefined)[]) =>
   `${selector} {\n${lines.filter(Boolean).map((l) => `  ${l}`).join("\n")}\n}`;
@@ -39,20 +43,15 @@ function finishVars({ grain, veil }: Finish, prefix: string): { vars: string[]; 
   return { vars: parts.map(([key, value]) => `--${prefix}-${key}: ${value};`), values: parts.map(([key]) => `var(--${prefix}-${key})`) };
 }
 
-const GRAIN_LEFT_OUT = "The noise texture is a data URI and is left out of the class list. Copy it from the CSS tab if you need it.";
 const MOTION_LEFT_OUT = "This is the still design. The movement is only part of the CSS.";
-const BOTH_LEFT_OUT = "This is the still design without its grain. Copy the CSS if you want the movement and the grain.";
 const STANDS_STILL = "Start and end are the same, so nothing moves yet. Choose End and change an angle, a place or a colour.";
 const FITS_WORDS = "The box is as wide as its words, so that they get all the colours. To centre it, add margin-inline: auto.";
 const DROP_SHADOW = "Gradient text has a transparent fill, so a text-shadow would show through the letters. The shadow is written as filter: drop-shadow() instead.";
 const NEW_SYNTAX = "The “in oklch / oklab” syntax needs Chrome 111, Safari 16.2 or Firefox 127 and newer. Turn on Smooth for a version that works everywhere.";
 const MOTION_SUPPORT = "Moving custom properties needs Chrome 85, Safari 16.4 or Firefox 128 and newer. Older browsers show the start and jump to the end.";
 
-/** What the formats beside the CSS cannot hold. The grain is an address with quotation marks in it, which no class name can take. */
-function finishLacks({ grain }: Finish, moving: boolean): Output["lacks"] {
-  const still = moving ? MOTION_LEFT_OUT : undefined;
-  return { vars: still, svg: still, tailwind: grain.amount > 0 ? (moving ? BOTH_LEFT_OUT : GRAIN_LEFT_OUT) : still };
-}
+/** Only the CSS itself can hold a movement. */
+const onlyStill = (moving: boolean): Output["lacks"] => (moving ? { vars: MOTION_LEFT_OUT, tailwind: MOTION_LEFT_OUT, svg: MOTION_LEFT_OUT } : {});
 const some = (...notes: (string | false | null | undefined)[]) => notes.filter((note): note is string => Boolean(note));
 
 function layerVars(layers: GradientLayer[], prefix: string): { vars: string[]; value: string } {
@@ -78,20 +77,18 @@ function layerVars(layers: GradientLayer[], prefix: string): { vars: string[]; v
 function gradientOutput(state: LabState): Output {
   const design = state.gradient;
   const layers = visibleLayers(design);
-  const over = [...(design.grain.amount > 0 ? [grainUrl(design.grain)] : []), ...(design.veil.alpha > 0 ? [veilCss(design.veil)] : [])];
-  const images = [...over, ...layers.map((l) => layerCss(l))];
+  const images = [...finishCss(design), ...layers.map((l) => layerCss(l))];
   const { vars, value } = layers.length ? layerVars(layers, "gradient") : { vars: ["--gradient: none;"], value: "var(--gradient)" };
   const finish = finishVars(design, "gradient");
   const svg = layers.length ? layersToSvg(layers, EXPORT_PREVIEW.w, EXPORT_PREVIEW.h, design) : null;
   const moving = design.motion.on ? gradientMotionCss(design, { selector: ".gradient" }) : null;
   const newSyntax = layers.some((l) => l.space !== "srgb" && !l.smooth);
-  const classImages = [...(design.veil.alpha > 0 ? [veilCss(design.veil)] : []), ...layers.map((l) => layerCss(l))];
   return {
     css: moving ?? block(".gradient", [`background:${list(images)};`]),
     vars: `${block(":root", [...finish.vars, ...vars])}\n\n${block(".gradient", [`background: ${[...finish.values, value].join(", ")};`])}`,
-    tailwind: classImages.length ? `bg-[${tw(classImages.join(", "))}]` : "bg-none",
+    tailwind: images.length ? `bg-[${tw(images.join(", "))}]` : "bg-none",
     svg,
-    lacks: finishLacks(design, moving !== null),
+    lacks: onlyStill(moving !== null),
     notes: {
       svg: [svg ? "SVG blends in sRGB, so OKLCH and OKLAB layers are baked into extra stops. Use Export image to pick a size." : layers.length ? "Conic gradients have no SVG equivalent. Use Export image to download a PNG instead." : "All layers are hidden, so there is nothing to draw."],
       css: some(design.motion.on && !moving ? STANDS_STILL : moving && MOTION_SUPPORT, newSyntax && NEW_SYNTAX),
@@ -104,8 +101,7 @@ function gradientOutput(state: LabState): Output {
 function meshOutput(state: LabState): Output {
   const mesh = state.mesh;
   const layers = meshLayers(mesh);
-  const veil = mesh.veil.alpha > 0 ? [veilCss(mesh.veil)] : [];
-  const images = [...(mesh.grain.amount > 0 ? [grainUrl(mesh.grain)] : []), ...veil, ...layers.map((l) => layerCss(l))];
+  const images = [...finishCss(mesh), ...layers.map((l) => layerCss(l))];
   const finish = finishVars(mesh, "mesh");
   const colorVars = mesh.blobs.map((b, i) => `--mesh-color-${i + 1}: ${b.color};`);
   const varLayers = mesh.blobs.map(
@@ -115,9 +111,9 @@ function meshOutput(state: LabState): Output {
   return {
     css: moving ?? block(".mesh", [`background-color: ${mesh.base};`, `background-image:${list(images)};`]),
     vars: `${block(":root", [...finish.vars, `--mesh-base: ${mesh.base};`, ...colorVars])}\n\n${block(".mesh", ["background-color: var(--mesh-base);", `background-image:${list([...finish.values, ...varLayers])};`])}`,
-    tailwind: `bg-[${mesh.base}] bg-[${tw([...veil, ...layers.map((l) => layerCss(l))].join(", "))}]`,
+    tailwind: `bg-[${mesh.base}] bg-[${tw(images.join(", "))}]`,
     svg: layersToSvg(layers, EXPORT_PREVIEW.w, EXPORT_PREVIEW.h, mesh),
-    lacks: finishLacks(mesh, moving !== null),
+    lacks: onlyStill(moving !== null),
     notes: {
       svg: ["Use Export image to download this SVG or a PNG at any size."],
       css: some(mesh.motion.on && (moving ? MOTION_SUPPORT : STANDS_STILL)),
@@ -203,6 +199,7 @@ function glassOutput(state: LabState): Output {
     ])}`,
     tailwind: [
       `bg-[${tw(p.tint)}]`,
+      p.noise && `bg-[${tw(p.noise)}]`,
       `backdrop-blur-[${round(g.blur, 1)}px]`,
       `backdrop-saturate-[${round(g.saturation)}%]`,
       g.borderWidth > 0 && `border-[${round(g.borderWidth, 1)}px] border-[${tw(formatColor("#ffffff", g.borderAlpha))}]`,
@@ -210,7 +207,7 @@ function glassOutput(state: LabState): Output {
       g.shadow && `shadow-[${tw(p.shadow)}]`,
     ].filter(Boolean).join(" "),
     svg: null,
-    lacks: { tailwind: g.noise > 0 ? GRAIN_LEFT_OUT : undefined },
+    lacks: {},
     notes: {},
   };
 }
