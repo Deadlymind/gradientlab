@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useTheme } from "next-themes";
 import { type CSSProperties, useMemo, useRef, useState } from "react";
-import { coloursBelow, coloursWhile, joined, mostReadable, shownRatio } from "@/engine/contrast";
+import { coloursBelow, coloursWhile, joined, mostReadable, shownRatio, strayOf } from "@/engine/contrast";
 import { meshLayers } from "@/engine/designs";
 import { meshAt, meshMotionCss, writeMesh } from "@/engine/motion";
 import { getOutput } from "@/engine/output";
@@ -60,8 +60,9 @@ export function Hero() {
       const light = meshAt(design, at);
       return { layers: meshLayers(light), base: light.base };
     };
-    // While the light moves, the worst moment counts.
-    return mostReadable(["#1b1430", "#ffffff"], joined(areas.map((area) => (design.motion.on ? coloursWhile(lightAt, width, height, area, 200) : coloursBelow(lightAt(0), width, height, area, 400)))));
+    // While the light moves, the worst moment counts. The sentence says "at least", so it has to hold on the screen.
+    const below = joined(areas.map((area) => (design.motion.on ? coloursWhile(lightAt, width, height, area, 200) : coloursBelow(lightAt(0), width, height, area, 400))));
+    return mostReadable(["#1b1430", "#ffffff"], below, undefined, strayOf(design.blobs.length));
   }, [design, ground]);
 
   /** Takes the lamps where the movement has brought them, so that the one below the finger stays there. */

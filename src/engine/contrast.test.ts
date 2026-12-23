@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { AA, coloursBelow, coloursWhile, levelOf, mostReadable, shownRatio, veilFor, worstContrast } from "./contrast";
+import { AA, coloursBelow, coloursWhile, levelOf, mostReadable, shownRatio, strayOf, veilFor, worstContrast } from "./contrast";
 import { makeGradient, makeLayer, makeStop, visibleLayers } from "./gradient";
 import { gradientAt, writeGradient } from "./motion";
 import { GRADIENT_PRESETS, presetDesign } from "./presets";
@@ -64,6 +64,19 @@ describe("contrast below a text", () => {
     // The veil lies below the text: half black makes the ground (46, 22, 128).
     expect(worstContrast({ color: "#ffffff", alpha: 0.6 }, flat("#5b2bff"), { color: "#000000", alpha: 0.5 })).toBeCloseTo(5.7, 1);
     expect(worstContrast({ color: "#ffffff", alpha: 0 }, flat("#5b2bff"))).toBe(1);
+  });
+
+  it("allows for a screen that shows every colour a little closer to the text", () => {
+    // Four see-through layers: up to two and a half steps of 255, towards the text.
+    expect([0, 1, 4, 7].map(strayOf)).toEqual([0, 1, 2.5, 3]);
+    const ink = { color: "#1b1430" };
+    expect(worstContrast(ink, flat("#ca98f9"))).toBeCloseTo(7.8787, 3);
+    expect(worstContrast(ink, flat("#ca98f9"), undefined, 2.5)).toBeCloseTo(7.6595, 3);
+    expect(worstContrast(white, flat("#be3f1e"))).toBeCloseTo(5.3583, 3);
+    expect(worstContrast(white, flat("#be3f1e"), undefined, 2.5)).toBeCloseTo(5.1936, 3);
+    expect(mostReadable(["#ffffff"], flat("#be3f1e"), undefined, 2.5).contrast).toBeCloseTo(5.1936, 3);
+    // No colour gets lighter than white.
+    expect(worstContrast(white, flat("#ffffff"), undefined, 2.5)).toBe(1);
   });
 
   it("chooses the colour that holds out longest", () => {

@@ -355,6 +355,73 @@ test("a gradient paints all of its letters, however far they go beyond their lin
   }
 });
 
+/** The lowest contrast of a text colour with any pixel in these boxes, by the formulas of WCAG 2. */
+const lowest = (page: Page, shown: Buffer, boxes: readonly number[][], ink: readonly number[]): Promise<number> =>
+  page.evaluate(
+    async ({ address, boxes, ink }) => {
+      const image = await createImageBitmap(await (await fetch(address)).blob());
+      const pen = new OffscreenCanvas(image.width, image.height).getContext("2d", { willReadFrequently: true });
+      pen?.drawImage(image, 0, 0);
+      const { data, width, height } = pen?.getImageData(0, 0, image.width, image.height) ?? new ImageData(1, 1);
+      const share = Array.from({ length: 256 }, (_, v) => (v / 255 <= 0.04045 ? v / 255 / 12.92 : ((v / 255 + 0.055) / 1.055) ** 2.4));
+      const light = (r: number, g: number, b: number) => 0.2126 * share[r] + 0.7152 * share[g] + 0.0722 * share[b] + 0.05;
+      const text = light(ink[0], ink[1], ink[2]);
+      let least = 21;
+      for (const [left, top, right, bottom] of boxes)
+        for (let y = Math.max(0, Math.round(top)); y < Math.min(height, bottom); y++)
+          for (let x = Math.max(0, Math.round(left)); x < Math.min(width, right); x++) {
+            const i = (y * width + x) * 4;
+            const ground = light(data[i], data[i + 1], data[i + 2]);
+            least = Math.min(least, Math.max(text, ground) / Math.min(text, ground));
+          }
+      return least;
+    },
+    { address: `data:image/png;base64,${shown.toString("base64")}`, boxes, ink },
+  );
+
+for (const [name, width, height] of [["window", 1440, 900], ["phone", 390, 844]] as const)
+  test(`the contrast that the home page names is really there, ${name}`, async ({ page }) => {
+    test.setTimeout(150_000);
+    await page.setViewportSize({ width, height });
+    for (const colorScheme of ["light", "dark"] as const) {
+      await page.emulateMedia({ colorScheme, reducedMotion: "no-preference" });
+      await page.goto("/");
+      await settle(page, 1500);
+      await page.addStyleTag({ content: "html[data-alone] body * { visibility: hidden !important; transition: none !important; } html[data-alone] .hero { visibility: visible !important; }" });
+      for (const moments of [[0], Array.from({ length: 17 }, (_, i) => i / 16)]) {
+        if (moments.length > 1) await page.getByRole("radio", { name: "Moving" }).check();
+        const { says, ink, boxes } = await page.evaluate(() => {
+          const range = document.createRange();
+          return {
+            says: Number(/([\d.]+):1/.exec(document.querySelector(".hero-measure")?.textContent ?? "")?.[1]),
+            ink: (getComputedStyle(document.querySelector(".hero h1") ?? document.body).color.match(/\d+/g) ?? []).map(Number),
+            boxes: [...document.querySelectorAll(".hero h1 span, .hero-words p")].map((part) => {
+              range.selectNodeContents(part);
+              const { left, top, right, bottom } = range.getBoundingClientRect();
+              return [left, top, right, bottom];
+            }),
+          };
+        });
+        expect(boxes).toHaveLength(4);
+        let least = 21;
+        for (const at of moments) {
+          await page.evaluate((share) => {
+            for (const each of document.getAnimations()) {
+              if (!(each instanceof CSSAnimation) || !each.animationName.endsWith("-moves")) continue;
+              each.pause();
+              each.currentTime = share * Number(each.effect?.getTiming().duration);
+            }
+          }, at);
+          least = Math.min(least, await lowest(page, await stage(page, width, height), boxes, ink));
+        }
+        // "At least": never more than there is, and not much less either.
+        const where = `${colorScheme}, ${moments.length > 1 ? "moving" : "still"}`;
+        expect(says, where).toBeLessThanOrEqual(least);
+        expect(says, where).toBeGreaterThan(least - 0.5);
+      }
+    }
+  });
+
 for (const scheme of ["light", "dark"] as const) {
   test(`the code of the home page is its light, ${scheme}`, async ({ page, context }) => {
     test.setTimeout(90_000);

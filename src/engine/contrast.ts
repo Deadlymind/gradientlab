@@ -145,17 +145,31 @@ export function coloursWhile(lightAt: (moment: number) => Light, w: number, h: n
   return joined(looks);
 }
 
-/** The lowest contrast a text of this colour has anywhere on the samples. A see-through text mixes with what lies below it. */
-export function worstContrast({ color, alpha = 1 }: Ink, { count, rgb }: Below, veil?: Veil): number {
+/**
+ * How many steps of 255 the colours on a screen can lie beside the exact ones: a browser rounds after every
+ * see-through layer. Measured on pictures with up to seven of them. Figures of WCAG are worked out from the exact
+ * colours, so this is only for a sentence about what is on the screen.
+ */
+export const strayOf = (layers: number): number => (layers > 0 ? Math.min(3, (layers + 1) / 2) : 0);
+
+/**
+ * The lowest contrast a text of this colour has anywhere on the samples. A see-through text mixes with what lies below
+ * it. With `stray` every colour may be that many steps of 255 closer to the text.
+ */
+export function worstContrast({ color, alpha = 1 }: Ink, { count, rgb }: Below, veil?: Veil, stray = 0): number {
   const text = hexToRgb(color);
   const over = veil && veil.alpha > 0 ? hexToRgb(veil.color) : [0, 0, 0];
   const share = veil?.alpha ?? 0;
   const solid = luminance(...text);
   let worst = Infinity;
   for (let i = 0; i < count * 3; i += 3) {
-    const r = rgb[i] * (1 - share) + over[0] * share;
-    const g = rgb[i + 1] * (1 - share) + over[1] * share;
-    const b = rgb[i + 2] * (1 - share) + over[2] * share;
+    let r = rgb[i] * (1 - share) + over[0] * share;
+    let g = rgb[i + 1] * (1 - share) + over[1] * share;
+    let b = rgb[i + 2] * (1 - share) + over[2] * share;
+    if (stray) {
+      const by = luminance(r, g, b) > solid ? -stray : stray;
+      [r, g, b] = [r + by, g + by, b + by].map((v) => Math.min(255, Math.max(0, v)));
+    }
     const ink = alpha >= 1 ? solid : luminance(r + (text[0] - r) * alpha, g + (text[1] - g) * alpha, b + (text[2] - b) * alpha);
     const contrast = contrastRatio(ink, luminance(r, g, b));
     if (contrast < worst) worst = contrast;
@@ -164,10 +178,10 @@ export function worstContrast({ color, alpha = 1 }: Ink, { count, rgb }: Below, 
 }
 
 /** The colour of the list that stays readable longest, below the veil if there is one. The first one wins a tie. */
-export function mostReadable<T extends string>(colours: readonly T[], below: Below, veil?: Veil): { color: T; contrast: number } {
-  let best = { color: colours[0], contrast: worstContrast({ color: colours[0] }, below, veil) };
+export function mostReadable<T extends string>(colours: readonly T[], below: Below, veil?: Veil, stray = 0): { color: T; contrast: number } {
+  let best = { color: colours[0], contrast: worstContrast({ color: colours[0] }, below, veil, stray) };
   for (const color of colours.slice(1)) {
-    const contrast = worstContrast({ color }, below, veil);
+    const contrast = worstContrast({ color }, below, veil, stray);
     if (contrast > best.contrast) best = { color, contrast };
   }
   return best;

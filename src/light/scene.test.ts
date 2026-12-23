@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { AA, coloursBelow, worstContrast } from "@/engine/contrast";
+import { AA, coloursBelow, strayOf, worstContrast } from "@/engine/contrast";
 import { meshLayers } from "@/engine/designs";
 import { type Hour, PLACES, SCENES, driftedPlaces, sceneMesh } from "./scene";
 
@@ -15,7 +15,7 @@ describe("the light of the site", () => {
     let worst = Infinity;
     for (let round = 0; round < 250; round++) {
       const mesh = sceneMesh(hour, PLACES.wide.map(() => ({ x: roll() * 100, y: roll() * 100 })));
-      worst = Math.min(worst, worstContrast({ color: SCENES[hour].text }, coloursBelow({ layers: meshLayers(mesh), base: mesh.base }, 1440, 900, undefined, 240)));
+      worst = Math.min(worst, worstContrast({ color: SCENES[hour].text }, coloursBelow({ layers: meshLayers(mesh), base: mesh.base }, 1440, 900, undefined, 240), undefined, strayOf(4)));
     }
     expect(worst).toBeGreaterThan(AA);
   });
