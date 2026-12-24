@@ -204,3 +204,10 @@ html:not([lang="en"]) li > button.min-w-0 > .font-mono {
     font-size: 1.15rem;
   }
 }
+
+/* The headline of the privacy page is one long word. */
+@media (max-width: 440px) {
+  html[lang="de"][lang] h1.mt-2.text-4xl {
+    font-size: clamp(23px, 7.5vw, 36px);
+  }
+}
